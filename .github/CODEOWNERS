@@ -1,0 +1,134 @@
+# Pemilik kode per bagian. Ganti @handle dengan nama pengguna GitHub masing-masing anggota.
+# Aturan di bawah mengalahkan aturan di atas (GitHub memakai kecocokan terakhir), jadi bagian platform ditaruh paling atas.
+
+# Platform dibagi rata. Bawaan (konfigurasi, berkas lain): Calvin
+*                                   @calvin
+/docs/                              @calvin
+/.github/                           @calvin
+/src/api/core.ts                    @calvin
+/src/api/runtime.ts                 @calvin
+/src/api/routes/_shared.ts          @calvin
+/src/api/routes/index.ts            @calvin
+/src/syncs/                         @calvin
+
+# Daud: database
+/prisma/                            @daud
+/src/persistence/                   @daud
+/src/lib/db.ts                      @daud
+/src/lib/table.ts                   @daud
+/scripts/                           @daud
+/prisma.config.ts                   @daud
+
+# Yeri: tampilan bersama dan kualitas UI
+/src/app/globals.css                @yeri
+/src/components/ui.tsx              @yeri
+/src/components/nav.tsx             @yeri
+/src/components/icons.tsx           @yeri
+/docs/style-guide.md                @yeri
+/docs/lighthouse/                   @yeri
+/docs/ui-screenshots/               @yeri
+
+# Wenzel: pengujian
+/src/api/routes.test.ts             @wenzel
+/tests/                             @wenzel
+/docs/test-plan.md                  @wenzel
+/AI_Log/                            @wenzel
+
+# Edgard: i18n dan tema
+/src/lib/i18n.tsx                   @edgard
+/src/lib/i18n-core.ts               @edgard
+/src/lib/i18n-server.ts             @edgard
+/src/lib/en.ts                      @edgard
+/src/lib/en/common.ts               @edgard
+/src/lib/en/index.ts                @edgard
+/src/components/prefs.tsx           @edgard
+/src/app/layout.tsx                 @edgard
+
+# Bagian per anggota
+# Daud
+/src/lib/en/daud.ts                                         @daud
+/src/concepts/order/                                        @daud
+/src/api/routes/order.ts                                    @daud
+/src/syncs/requests/order.ts                                @daud
+/src/app/api/orders/                                        @daud
+/src/app/api/handover-points/                               @daud
+/src/app/api/admin/handover-points/                         @daud
+/src/app/api/admin/reports/                                 @daud
+/src/app/api/seller/stats/                                  @daud
+/src/app/checkout/                                          @daud
+/src/app/orders/                                            @daud
+/src/app/admin/page.tsx                                     @daud
+/src/app/admin/view.tsx                                     @daud
+
+# Wenzel
+/src/lib/en/wenzel.ts                                       @wenzel
+/src/concepts/cart/                                         @wenzel
+/src/concepts/review/                                       @wenzel
+/src/concepts/community/                                    @wenzel
+/src/api/routes/cart.ts                                     @wenzel
+/src/api/routes/review.ts                                   @wenzel
+/src/api/routes/community.ts                                @wenzel
+/src/syncs/requests/cartReview.ts                           @wenzel
+/src/app/api/cart/                                          @wenzel
+/src/app/api/communities/                                   @wenzel
+/src/app/api/reviews/                                       @wenzel
+/src/app/api/seller/reviews/                                @wenzel
+/src/app/api/admin/reviews/                                 @wenzel
+/src/app/api/admin/communities/                             @wenzel
+/src/app/cart/                                              @wenzel
+/src/components/stars.tsx                                   @wenzel
+
+# Yeri
+/src/lib/en/yeri.ts                                         @yeri
+/src/concepts/product/                                      @yeri
+/src/api/routes/product.ts                                  @yeri
+/src/syncs/requests/product.ts                              @yeri
+/src/app/api/products/                                      @yeri
+/src/app/api/categories/                                    @yeri
+/src/app/api/seller/products/                               @yeri
+/src/app/api/admin/products/                                @yeri
+/src/app/catalog/                                           @yeri
+/src/app/home-view.tsx                                      @yeri
+/src/app/page.tsx                                           @yeri
+/src/app/products/                                          @yeri
+/src/app/seller/page.tsx                                    @yeri
+/src/app/seller/view.tsx                                    @yeri
+/src/app/seller/products/                                   @yeri
+
+# Edgard
+/src/lib/en/edgard.ts                                       @edgard
+/src/concepts/promotion/                                    @edgard
+/src/concepts/preference/                                   @edgard
+/src/api/routes/promotion.ts                                @edgard
+/src/api/routes/preference.ts                               @edgard
+/src/syncs/requests/promoPref.ts                            @edgard
+/src/app/api/promotions/                                    @edgard
+/src/app/api/preferences/                                   @edgard
+/src/app/api/recommendations/                               @edgard
+/src/app/api/cron/                                          @edgard
+/src/app/api/admin/promotion-settings/                      @edgard
+/src/app/seller/promotions/                                 @edgard
+/src/app/settings/                                          @edgard
+
+# Calvin
+/src/lib/en/calvin.ts                                       @calvin
+/src/concepts/authentication/                               @calvin
+/src/concepts/seller-verification/                          @calvin
+/src/api/routes/auth.ts                                     @calvin
+/src/api/routes/verification.ts                             @calvin
+/src/syncs/requests/authVerification.ts                     @calvin
+/src/app/api/auth/                                          @calvin
+/src/app/api/account/                                       @calvin
+/src/app/api/verifications/                                 @calvin
+/src/app/api/admin/verifications/                           @calvin
+/src/app/login/                                             @calvin
+/src/app/register/                                          @calvin
+/src/app/account/                                           @calvin
+/src/app/admin/verifications/                               @calvin
+/src/auth.ts                                                @calvin
+/src/lib/mailer.ts                                          @calvin
+/src/lib/viewer.ts                                          @calvin
+/src/components/user-menu.tsx                               @calvin
+
+# Pengecualian (harus di paling bawah agar mengalahkan aturan folder products milik Yeri)
+/src/app/api/products/*/reviews/                            @wenzel
