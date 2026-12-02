@@ -42,7 +42,7 @@ Tes penyimpanan Prisma butuh Postgres kosong dan **mengosongkan semua tabelnya**
 
 ## Status
 
-- **Concept (9) dan sync (32, termasuk S30 `sellerStats`, S31 dan S32 untuk ulasan dan balasan penjual):** selesai, lihat `src/concepts` dan `src/syncs` (cascade di `cascades.ts`, sync permintaan di `requests.ts`, perakitan di `app.ts`).
+- **Concept (10) dan sync (37, S33 sampai S37 untuk notifikasi pesanan dan pembayaran; termasuk S30 `sellerStats`, S31 dan S32 untuk ulasan dan balasan penjual):** selesai, lihat `src/concepts` dan `src/syncs` (cascade di `cascades.ts`, sync permintaan di `requests.ts`, perakitan di `app.ts`).
 - **Penyimpanan:** memori (untuk tes cepat) dan Prisma. Skenario sync yang sama lolos di keduanya (47 tes), termasuk rollback transaksi, dijalankan pada PostgreSQL 16 sungguhan.
 - **API (57 baris di `docs/api-table.md`):** `src/api/routes.ts` berisi definisi rute (Zod, peran, pemanggilan sync atau aksi concept), `src/api/core.ts` berisi pembungkus (validasi 400, 401/403, pemetaan error, batas laju 429), dan `src/app/api/**/route.ts` hanya 3 baris per berkas. Login memakai Auth.js (Credentials) yang membungkus `Authentication.login`; token sesi concept disimpan di JWT. Pesanan dan pembatalan berjalan dalam transaksi.
 - **Tes API:** 5 tes (perjalanan B9 lewat 47 rute, validasi, peran, batas laju). Sudah dicoba juga pada server `next start` sungguhan dengan Postgres: register, verifikasi, login Auth.js, baca keranjang dan preferensi, hapus akun.

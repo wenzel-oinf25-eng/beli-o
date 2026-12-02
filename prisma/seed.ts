@@ -41,7 +41,7 @@ async function main() {
 
   await c.sellerVerification.approve(await c.sellerVerification.submit(sari, "https://contoh.test/kartu-sari.jpg"), "seed");
   await c.promotion.apply(sari, lamp, 14, true);
-  console.log("seed selesai. Akun: admin@belio.test / admin12345, bima@kampus.ac.id dan sari@kampus.ac.id / demo12345, andi@gmail.com / demo12345");
+  console.log(`seed selesai. Akun: admin@belio.test, bima@kampus.ac.id, sari@kampus.ac.id, andi@gmail.com. Kata sandi: ${process.env.SEED_ADMIN_PASSWORD ? "dari SEED_ADMIN_PASSWORD (admin)" : "admin12345 (admin)"} dan ${process.env.SEED_DEMO_PASSWORD ? "dari SEED_DEMO_PASSWORD (lainnya)" : "demo12345 (lainnya)"}`);
   await db.$disconnect();
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -313,3 +313,28 @@ main { min-width: 0; }
 .reply strong { font-size: 13px; color: var(--muted); }
 .stats { min-height: 140px; }
 @media (max-width: 760px) { .stats { min-height: 250px; } }
+
+/* Pembayaran simulasi dan notifikasi */
+.bell-wrap { position: relative; margin-left: 8px; }
+.bell-wrap .icon-btn { position: relative; }
+.bell-wrap .count { top: -2px; right: -2px; }
+.menu.notif { width: 340px; max-height: 70vh; overflow: auto; }
+.notif-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
+.link-btn { background: none; border: 0; color: var(--link); font: 600 14px var(--font-body); cursor: pointer; text-decoration: underline; min-height: 44px; }
+.notif-list { list-style: none; margin: 0; padding: 0; }
+.notif-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; font-weight: 500; }
+.notif-item.unread { background: var(--tint); font-weight: 700; border-left: 4px solid var(--coral); }
+.notif-item:hover, .notif-item:focus-visible { background: var(--glow2); }
+.pay-box { display: grid; gap: 12px; margin: 8px 0 12px; justify-items: start; }
+.pay-box .pay-panel { justify-self: stretch; }
+.pay-panel { border: 1px dashed var(--line); border-radius: 14px; padding: 12px; background: var(--tint); }
+.pay-sim { margin: 0 0 8px; font-size: 14px; }
+.pay-qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.qr-box { background: #fff; padding: 8px; border-radius: 12px; min-width: 240px; min-height: 240px; display: grid; place-items: center; }
+.pay-amount { margin: 4px 0; font: 800 22px var(--font-head); }
+@media (max-width: 760px) { .menu.notif { width: auto; } .bell-wrap { margin-left: 4px; } }
+.menu.notif .notif-item { display: flex; flex-direction: column; align-items: flex-start; text-align: left; width: 100%; box-sizing: border-box; }
+.menu.notif .notif-item small { text-align: left; }
+.tabs .count { position: static; display: inline-grid; margin-left: 8px; vertical-align: middle; border-color: transparent; }
+.nav-link { position: relative; }
+@media (min-width: 761px) { .nav-links .nav-link .count { top: -6px; right: -8px; } }

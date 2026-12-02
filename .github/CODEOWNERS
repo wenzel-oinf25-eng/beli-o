@@ -132,3 +132,8 @@
 
 # Pengecualian (harus di paling bawah agar mengalahkan aturan folder products milik Yeri)
 /src/app/api/products/*/reviews/                            @wenzel
+/src/concepts/notification/ @edgard
+/src/api/routes/notification.ts @edgard
+/src/app/api/notifications/ @edgard
+/src/components/notif-bell.tsx @edgard
+/src/components/pay-panel.tsx @daud

@@ -32,6 +32,12 @@ enum HandoverType {
 enum PaymentMethod {
   COD
   TRANSFER_SIM
+  QRIS_SIM
+}
+enum PaymentStatus {
+  UNPAID
+  REPORTED
+  CONFIRMED
 }
 enum PromotionStatus {
   ACTIVE
@@ -130,6 +136,7 @@ model Order {
   address String?
   note String?
   paymentMethod PaymentMethod
+  paymentStatus PaymentStatus @default(UNPAID)
   subtotalIdr Int
   serviceFeeIdr Int
   deliveryFeeIdr Int
@@ -235,4 +242,15 @@ model Membership {
   joinedAt DateTime @default(now())
   community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
   @@unique([userId, communityId])
+}
+
+// ---- Notification ----
+model Notification {
+  id String @id @default(cuid())
+  userId String          // ID User, tanpa FK
+  kind String            // jenis kejadian, teks tampil dibuat di UI
+  orderId String?        // ID Order terkait, tanpa FK
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId])
 }

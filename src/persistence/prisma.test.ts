@@ -5,7 +5,7 @@ import { runSyncScenarios } from "@/syncs/scenarios";
 import { prismaStores } from "./prisma";
 
 const url = process.env.DATABASE_URL_TEST;
-const TABLES = ["Session", "VerificationToken", "User", "ProductCategory", "Category", "Product", "CartItem", "Cart", "OrderItem", "Order", "HandoverPoint", "Review", "Promotion", "PromotionSetting", "Preference", "SellerVerification", "CommunityDomain", "Membership", "Community"];
+const TABLES = ["Session", "VerificationToken", "User", "ProductCategory", "Category", "Product", "CartItem", "Cart", "OrderItem", "Order", "Notification", "HandoverPoint", "Review", "Promotion", "PromotionSetting", "Preference", "SellerVerification", "CommunityDomain", "Membership", "Community"];
 
 // Dilewati bila DATABASE_URL_TEST tidak diisi (mis. CI tanpa Postgres).
 describe.skipIf(!url)("penyimpanan Prisma", () => {
@@ -35,6 +35,24 @@ describe.skipIf(!url)("penyimpanan Prisma", () => {
     expect(await c.order.list(buyer)).toEqual([]);
     expect((await c.product.get(p)).stock).toBe(1);
     expect((await c.cart.summary(buyer)).length).toBe(1);
+  });
+
+  it("status pembayaran dan notifikasi tersimpan (S33 sampai S36)", async () => {
+    const app = await fresh();
+    const c = app.concepts;
+    const seller = (await c.authentication.register("S", "s@x.id", "rahasia123", "SELLER")).user;
+    const buyer = (await c.authentication.register("B", "b@x.id", "rahasia123", "BUYER")).user;
+    const p = await c.product.create(seller, { title: "A", description: "", priceIdr: 1000, stock: 2, imageUrl: "", categoryIds: [] });
+    await c.cart.addItem(buyer, p, 1);
+    const id = await c.order.place(buyer, seller, [{ item: p, titleSnapshot: "A", unitPriceIdr: 1000, quantity: 1 }], "ADDRESS", undefined, "jl", "", "QRIS_SIM", 0, 0);
+    await c.order.reportPayment(id, buyer);
+    await c.order.confirmPayment(id, seller);
+    expect((await c.order.get(id)).paymentStatus).toBe("CONFIRMED");
+    expect((await c.notification.list(seller)).map((n) => n.kind)).toEqual(["PAYMENT_REPORTED", "ORDER_PLACED"]);
+    expect((await c.notification.list(buyer)).map((n) => n.kind)).toEqual(["PAYMENT_CONFIRMED"]);
+    const [first] = await c.notification.list(buyer);
+    await c.notification.markRead(first.id, buyer);
+    expect(await c.notification.unreadCount(buyer)).toBe(0);
   });
 
   it("pengaturan promosi tersimpan antar instance", async () => {

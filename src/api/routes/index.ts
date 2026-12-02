@@ -7,6 +7,7 @@ import { promotionRoutes } from "./promotion";
 import { preferenceRoutes } from "./preference";
 import { verificationRoutes } from "./verification";
 import { communityRoutes } from "./community";
+import { notificationRoutes } from "./notification";
 
 /** Gabungan semua route. Nomor di komentar mengikuti docs/api-table.md. */
 export const R = {
@@ -19,4 +20,5 @@ export const R = {
   ...preferenceRoutes,
   ...verificationRoutes,
   ...communityRoutes,
+  ...notificationRoutes,
 };

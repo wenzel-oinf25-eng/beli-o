@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Async, EmptyState, Field, Skeleton, useToast } from "@/components/ui";
+import { PayPanel } from "@/components/pay-panel";
 import { StarInput } from "@/components/stars";
 import { api, ApiError, idr, STATUS_LABEL, useApi } from "@/lib/client-api";
 import { useLang, useT } from "@/lib/i18n";
+import { markAllNotifsRead, orderBadge, useNotifs } from "@/lib/notif-store";
 
-interface Order { id: string; status: string; totalIdr: number; handoverType: string; placedAt: string }
+interface Order { id: string; status: string; totalIdr: number; handoverType: string; placedAt: string; paymentMethod: "COD" | "TRANSFER_SIM" | "QRIS_SIM"; paymentStatus: "UNPAID" | "REPORTED" | "CONFIRMED" }
 interface Detail extends Order { items: { id: string; item: string; titleSnapshot: string; unitPriceIdr: number; quantity: number }[] }
 
 function Items({ id, canReview, toast }: { id: string; canReview: boolean; toast: (m: string, bad?: boolean) => void }) {
@@ -44,15 +46,25 @@ function Items({ id, canReview, toast }: { id: string; canReview: boolean; toast
   );
 }
 
+export function PaymentBadge({ method, status }: { method: Order["paymentMethod"]; status: Order["paymentStatus"] }) {
+  const t = useT();
+  const how = t(method === "COD" ? "Bayar di tempat (COD)" : method === "QRIS_SIM" ? "QRIS (simulasi)" : "Transfer (simulasi)");
+  const cls = status === "CONFIRMED" ? "badge verified" : status === "REPORTED" ? "badge status" : "badge community";
+  const label = status === "CONFIRMED" ? "Pembayaran terkonfirmasi" : status === "REPORTED" ? "Menunggu konfirmasi penjual" : method === "COD" ? "Dibayar saat serah terima" : "Belum dibayar";
+  return <><span className="muted">{how}</span> · <span className={cls}>{t(label)}</span></>;
+}
+
 export function OrdersView() {
+  const unseen = orderBadge("BUYER", useNotifs().items);
+  useEffect(() => { if (unseen > 0) void markAllNotifsRead(); }, [unseen]);
   const t = useT();
   const lang = useLang();
   const [status, setStatus] = useState("");
   const orders = useApi<{ items: Order[] }>(`/api/orders?pageSize=50${status ? `&status=${status}` : ""}`);
   const [open, setOpen] = useState<string | null>(null);
   const toast = useToast();
-  const act = async (id: string, action: "cancel" | "received") => {
-    try { await api(`/api/orders/${id}/${action}`, { method: "POST" }); toast.show(t(action === "cancel" ? "Pesanan dibatalkan, stok dikembalikan" : "Pesanan ditandai diterima")); orders.reload(); }
+  const act = async (id: string, action: "cancel" | "received" | "payment/report") => {
+    try { await api(`/api/orders/${id}/${action}`, { method: "POST" }); toast.show(t(action === "cancel" ? "Pesanan dibatalkan, stok dikembalikan" : action === "received" ? "Pesanan ditandai diterima" : "Pembayaran dilaporkan, menunggu konfirmasi penjual")); orders.reload(); }
     catch (e) { toast.show(t(e instanceof ApiError ? e.message : "Gagal"), true); }
   };
   return (
@@ -69,6 +81,13 @@ export function OrdersView() {
               <span className="badge status">{t(STATUS_LABEL[o.status])}</span>
             </div>
             <p style={{ margin: "8px 0" }}>{t(o.handoverType === "MEETING_POINT" ? "Ambil di titik temu" : "Dikirim ke alamat")} · <strong>{idr(o.totalIdr)}</strong></p>
+            <p style={{ margin: "0 0 8px" }}><PaymentBadge method={o.paymentMethod} status={o.paymentStatus} /></p>
+            {o.paymentMethod !== "COD" && o.paymentStatus === "UNPAID" && (o.status === "PENDING" || o.status === "ACCEPTED" || o.status === "READY") && (
+              <div className="pay-box">
+                <PayPanel orderId={o.id} totalIdr={o.totalIdr} method={o.paymentMethod} />
+                <button className="btn small" onClick={() => act(o.id, "payment/report")}>{t("Saya sudah bayar")}</button>
+              </div>
+            )}
             <div className="row">
               <button className="btn small secondary" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? null : o.id)}>{t(open === o.id ? "Sembunyikan barang" : "Lihat barang")}</button>
               {(o.status === "PENDING" || o.status === "ACCEPTED") && <button className="btn small danger" onClick={() => act(o.id, "cancel")}>{t("Batalkan")}</button>}

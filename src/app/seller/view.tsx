@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Async, EmptyState, Field, Skeleton, useToast } from "@/components/ui";
+import { PaymentBadge } from "@/app/orders/view";
+import { markAllNotifsRead, orderBadge, useNotifs } from "@/lib/notif-store";
 import { Stars } from "@/components/stars";
 import { api, ApiError, idr, STATUS_LABEL, useApi } from "@/lib/client-api";
 import { useT } from "@/lib/i18n";
 
 interface P { id: string; title: string; priceIdr: number; stock: number; status: string }
-interface O { id: string; buyer: string; status: string; totalIdr: number; placedAt: string }
+interface O { id: string; buyer: string; status: string; totalIdr: number; placedAt: string; paymentMethod: "COD" | "TRANSFER_SIM" | "QRIS_SIM"; paymentStatus: "UNPAID" | "REPORTED" | "CONFIRMED" }
 
 interface Stats { completedOrders: number; earnedIdr: number; last30DaysIdr: number; openOrders: number; pendingIdr: number; rating: { avg: number; count: number }; products: { id: string; title: string; rating: { avg: number; count: number } }[] }
 
@@ -43,6 +45,8 @@ export function SellerDashboard() {
   const t = useT();
   const stats = useApi<Stats>("/api/seller/stats");
   const [tab, setTab] = useState<"products" | "orders" | "reviews">("products");
+  const fresh = orderBadge("SELLER", useNotifs().items);
+  useEffect(() => { if (tab === "orders" && fresh > 0) void markAllNotifsRead(); }, [tab, fresh]);
   const reviews = useApi<SellerReview[]>("/api/seller/reviews");
   const ver = useApi<{ status: string }>("/api/verifications/me");
   const products = useApi<P[]>("/api/seller/products");
@@ -102,7 +106,7 @@ export function SellerDashboard() {
 
       <div className="tabs" role="tablist" aria-label={t("Data penjual")} style={{ marginTop: 24 }}>
         <button role="tab" id="t-p" aria-selected={tab === "products"} aria-controls="pn-p" onClick={() => setTab("products")}>{t("Produk saya")}</button>
-        <button role="tab" id="t-o" aria-selected={tab === "orders"} aria-controls="pn-o" onClick={() => setTab("orders")}>{t("Pesanan masuk")}</button>
+        <button role="tab" id="t-o" aria-selected={tab === "orders"} aria-controls="pn-o" onClick={() => setTab("orders")}>{t("Pesanan masuk")}{fresh > 0 && <><span className="count" aria-hidden="true">{fresh > 9 ? "9+" : fresh}</span><span className="sr-only">, {t("{n} baru", { n: fresh })}</span></>}</button>
         <button role="tab" id="t-r" aria-selected={tab === "reviews"} aria-controls="pn-r" onClick={() => setTab("reviews")}>{t("Ulasan pembeli")}</button>
       </div>
       {tab === "products" ? (
@@ -139,11 +143,13 @@ export function SellerDashboard() {
             {(d) => (
               <div className="table-wrap"><table>
                 <caption className="sr-only">{t("Pesanan masuk")}</caption>
-                <thead><tr><th scope="col">{t("Pesanan")}</th><th scope="col" className="num">{t("Total")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Aksi")}</th></tr></thead>
+                <thead><tr><th scope="col">{t("Pesanan")}</th><th scope="col" className="num">{t("Total")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Pembayaran")}</th><th scope="col">{t("Aksi")}</th></tr></thead>
                 <tbody>{d.items.map((o) => (
                   <tr key={o.id}>
                     <td>#{o.id.slice(0, 8)}</td><td className="num">{idr(o.totalIdr)}</td><td><span className="badge status">{t(STATUS_LABEL[o.status])}</span></td>
+                    <td><PaymentBadge method={o.paymentMethod} status={o.paymentStatus} /></td>
                     <td className="row">
+                      {o.paymentStatus === "REPORTED" && o.status !== "CANCELLED" && <button className="btn small" onClick={() => run(() => api(`/api/orders/${o.id}/payment/confirm`, { method: "POST" }), "Pembayaran dikonfirmasi", orders.reload)}>{t("Konfirmasi pembayaran")}</button>}
                       {o.status === "PENDING" && <button className="btn small" onClick={() => run(() => api(`/api/orders/${o.id}/accept`, { method: "POST" }), "Pesanan diterima", orders.reload)}>{t("Terima")}</button>}
                       {o.status === "ACCEPTED" && <button className="btn small" onClick={() => run(() => api(`/api/orders/${o.id}/ready`, { method: "POST" }), "Pesanan siap diambil", orders.reload)}>{t("Siap diambil")}</button>}
                       {(o.status === "PENDING" || o.status === "ACCEPTED") && <button className="btn small danger" onClick={() => run(() => api(`/api/orders/${o.id}/cancel`, { method: "POST" }), "Pesanan dibatalkan", orders.reload)}>{t("Batalkan")}</button>}

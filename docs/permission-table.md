@@ -39,6 +39,9 @@ Tanda: ✓ boleh, ✗ ditolak (401 bila V, 403 bila sudah login), ✓* boleh han
 | Komunitas | Lihat komunitas sendiri, keluar | ✗ | ✓* | ✓* | ✓* | S2 mengisi saat verifikasi email |
 | Komunitas | Buat komunitas, tambah domain | ✗ | ✗ | ✗ | ✓ | Atau seed |
 | Laporan | Admin Reports, Verification and Moderation | ✗ | ✗ | ✗ | ✓ | |
+| Pembeli | Lapor pembayaran simulasi (58) | ✗ | ✓ | ✗ | ✗ | Order.reportPayment |
+| Penjual | Konfirmasi pembayaran (59) | ✗ | ✗ | ✓* | ✗ | Order.confirmPayment, hanya pesanan sendiri |
+| Pembeli dan penjual | Notifikasi sendiri (60 sampai 62) | ✗ | ✓ | ✓ | ✗ | hanya milik sendiri |
 
 ## Catatan keputusan
 

@@ -12,7 +12,7 @@ export const orderRoutes = {
   }),
   /** 21 */ placeOrder: defineRoute({
     roles: [...BUYER],
-    body: z.object({ handoverType: handover, handoverPointId: z.string().optional(), address: z.string().optional(), note: z.string().optional(), paymentMethod: z.enum(["COD", "TRANSFER_SIM"]) }),
+    body: z.object({ handoverType: handover, handoverPointId: z.string().optional(), address: z.string().optional(), note: z.string().optional(), paymentMethod: z.enum(["COD", "TRANSFER_SIM", "QRIS_SIM"]) }),
     async run({ rt, session, body }) {
       const orderIds = await rt.atomic((app) => app.requests.placeOrder({ session, ...body }));
       return created({ orderIds });
@@ -50,6 +50,8 @@ export const orderRoutes = {
     roles: [...ADMIN], body: z.object({ isActive: z.boolean() }),
     async run({ app, params, body }) { await app.concepts.order.setHandoverPointActive(params.id, body.isActive); return ok(); },
   }),
+  /** 58 */ reportPayment: defineRoute({ roles: [...BUYER], async run({ rt, user, params }) { await rt.atomic((app) => app.concepts.order.reportPayment(params.id, user)); return ok(); } }),
+  /** 59 */ confirmPayment: defineRoute({ roles: [...SELLER], async run({ rt, user, params }) { await rt.atomic((app) => app.concepts.order.confirmPayment(params.id, user)); return ok(); } }),
   /** 49 */ orderReport: defineRoute({
     roles: [...ADMIN], query: z.object({ from: z.coerce.date(), to: z.coerce.date() }),
     async run({ app, session, query }) { return ok(await app.requests.orderSummary(session, query.from, query.to)); },

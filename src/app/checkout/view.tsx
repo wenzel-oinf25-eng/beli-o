@@ -15,7 +15,7 @@ export function CheckoutView() {
   const [pointId, setPointId] = useState("");
   const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
-  const [pay, setPay] = useState<"COD" | "TRANSFER_SIM">("COD");
+  const [pay, setPay] = useState<"COD" | "TRANSFER_SIM" | "QRIS_SIM">("COD");
   const [quote, setQuote] = useState<Quote[] | null>(null);
   const [quoteErr, setQuoteErr] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -46,6 +46,7 @@ export function CheckoutView() {
         <div className="card narrow" role="status">
           <h1>{t("Pesanan dibuat")}</h1>
           <p>{t("{n} pesanan dikirim ke penjual. Anda tidak ditagih sebelum pesanan dikonfirmasi.", { n: done.length })}</p>
+          {pay !== "COD" && <p>{t("Selesaikan pembayaran simulasi di halaman Pesanan saya, lalu tekan Saya sudah bayar.")}</p>}
           <Link className="btn" href="/orders">{t("Lihat pesanan saya")}</Link>
         </div>
       </>
@@ -82,8 +83,10 @@ export function CheckoutView() {
             <fieldset>
               <legend className="sr-only">{t("Metode pembayaran")}</legend>
               <div className="choice"><input id="pay-cod" type="radio" name="pay" checked={pay === "COD"} onChange={() => setPay("COD")} /><label htmlFor="pay-cod">{t("Bayar di tempat (COD)")}</label></div>
+              <div className="choice"><input id="pay-qr" type="radio" name="pay" checked={pay === "QRIS_SIM"} onChange={() => setPay("QRIS_SIM")} /><label htmlFor="pay-qr">{t("QRIS (simulasi)")}</label></div>
               <div className="choice"><input id="pay-tr" type="radio" name="pay" checked={pay === "TRANSFER_SIM"} onChange={() => setPay("TRANSFER_SIM")} /><label htmlFor="pay-tr">{t("Transfer (simulasi)")}</label></div>
             </fieldset>
+            {pay !== "COD" && <p className="hint">{t("Kode QR atau rekening demo muncul di halaman Pesanan saya setelah pesanan dibuat.")}</p>}
           </section>
         </div>
         <aside className="card" aria-labelledby="h-sum">

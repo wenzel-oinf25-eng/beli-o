@@ -2,10 +2,13 @@ import { requires } from "@/lib/errors";
 import { type Clock, MemoryTable, newId, systemClock, type Table } from "@/lib/table";
 
 export type OrderStatus = "PENDING" | "ACCEPTED" | "READY" | "RECEIVED" | "CANCELLED";
+export type PaymentMethod = "COD" | "TRANSFER_SIM" | "QRIS_SIM";
+/** UNPAID: belum dibayar; REPORTED: pembeli melapor sudah bayar; CONFIRMED: penjual mengonfirmasi (COD otomatis saat diterima). */
+export type PaymentStatus = "UNPAID" | "REPORTED" | "CONFIRMED";
 export type HandoverType = "MEETING_POINT" | "ADDRESS";
 export interface OrderRow {
   id: string; buyer: string; seller: string; status: OrderStatus; handoverType: HandoverType; handoverPoint?: string;
-  address: string; note: string; paymentMethod: "COD" | "TRANSFER_SIM";
+  address: string; note: string; paymentMethod: PaymentMethod; paymentStatus: PaymentStatus;
   subtotalIdr: number; serviceFeeIdr: number; deliveryFeeIdr: number; totalIdr: number; placedAt: Date;
 }
 export interface OrderItemRow { id: string; order: string; item: string; titleSnapshot: string; unitPriceIdr: number; quantity: number }
@@ -32,7 +35,7 @@ export function createOrder(opts: { orders?: Table<OrderRow>; items?: Table<Orde
     async place(buyer: string, seller: string, items: Line[], handoverType: string, handoverPointId: string | undefined, address: string, note: string, paymentMethod: string, serviceFee: number, deliveryFee: number) {
       const t = totals(items, serviceFee, deliveryFee);
       requires(buyer !== seller, "INVALID", "Pembeli tidak boleh sama dengan penjual");
-      requires(paymentMethod === "COD" || paymentMethod === "TRANSFER_SIM", "INVALID", "paymentMethod tidak valid");
+      requires(paymentMethod === "COD" || paymentMethod === "TRANSFER_SIM" || paymentMethod === "QRIS_SIM", "INVALID", "paymentMethod tidak valid");
       requires(handoverType === "MEETING_POINT" || handoverType === "ADDRESS", "INVALID", "handoverType tidak valid");
       if (handoverType === "MEETING_POINT") {
         const h = handoverPointId ? await hs.get(handoverPointId) : undefined;
@@ -42,7 +45,7 @@ export function createOrder(opts: { orders?: Table<OrderRow>; items?: Table<Orde
       }
       const order = await os.insert({
         id: newId(), buyer, seller, status: "PENDING", handoverType, handoverPoint: handoverType === "MEETING_POINT" ? handoverPointId : undefined,
-        address, note, paymentMethod, ...t, placedAt: now(),
+        address, note, paymentMethod, paymentStatus: "UNPAID", ...t, placedAt: now(),
       });
       for (const l of items) await is.insert({ id: newId(), order: order.id, ...l });
       return order.id;
@@ -60,7 +63,22 @@ export function createOrder(opts: { orders?: Table<OrderRow>; items?: Table<Orde
     async markReceived(orderId: string, buyer: string) {
       const o = await need(orderId);
       requires(o.buyer === buyer && o.status === "READY", "CONFLICT", "Pesanan belum bisa ditandai diterima");
-      await os.update(orderId, { status: "RECEIVED" });
+      await os.update(orderId, { status: "RECEIVED", ...(o.paymentMethod === "COD" ? { paymentStatus: "CONFIRMED" as const } : {}) });
+    },
+    /** Pembeli melapor sudah membayar (transfer atau QRIS simulasi). */
+    async reportPayment(orderId: string, buyer: string) {
+      const o = await need(orderId);
+      requires(o.buyer === buyer, "FORBIDDEN", "Bukan pembeli pesanan ini");
+      requires(o.paymentMethod !== "COD", "CONFLICT", "Pesanan COD dibayar saat serah terima");
+      requires(OPEN.includes(o.status) && o.paymentStatus === "UNPAID", "CONFLICT", "Pembayaran tidak bisa dilaporkan");
+      await os.update(orderId, { paymentStatus: "REPORTED" });
+    },
+    /** Penjual mengonfirmasi pembayaran yang dilaporkan pembeli. */
+    async confirmPayment(orderId: string, seller: string) {
+      const o = await need(orderId);
+      requires(o.seller === seller, "FORBIDDEN", "Bukan penjual pesanan ini");
+      requires(o.paymentStatus === "REPORTED" && o.status !== "CANCELLED", "CONFLICT", "Tidak ada pembayaran yang menunggu konfirmasi");
+      await os.update(orderId, { paymentStatus: "CONFIRMED" });
     },
     async cancel(orderId: string, actor: string) {
       const o = await need(orderId);

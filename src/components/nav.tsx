@@ -3,8 +3,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
+import { orderBadge, useNotifs } from "@/lib/notif-store";
 import { useT } from "@/lib/i18n";
 import { Icon } from "./icons";
+import { NotifBell } from "./notif-bell";
 import { LangSwitch, ThemeToggle } from "./prefs";
 import { type MenuUser, UserMenu } from "./user-menu";
 
@@ -23,6 +25,7 @@ export function Nav({ user, theme }: { user: MenuUser | null; theme: "light" | "
   const path = usePathname();
   const role = user?.role ?? null;
   const [count, setCount] = useState(0);
+  const badge = orderBadge(role, useNotifs().items);
   useEffect(() => {
     if (role !== "BUYER") return;
     api<{ items: unknown[] }>("/api/cart").then((c) => setCount(c.items.length), () => setCount(0));
@@ -32,7 +35,7 @@ export function Nav({ user, theme }: { user: MenuUser | null; theme: "light" | "
     <nav className="nav" aria-label={t("Menu utama")}>
       <div className="nav-links">
       {LINKS[role ?? "VISITOR"].map((l) => (
-        <Link key={l.href} href={l.href} className="nav-link" aria-current={current(l.href) ? "page" : undefined}><Icon name={l.icon} size={20} /><span>{t(l.label)}</span></Link>
+        <Link key={l.href} href={l.href} className="nav-link" aria-current={current(l.href) ? "page" : undefined}><Icon name={l.icon} size={20} /><span>{t(l.label)}</span>{badge > 0 && (role === "BUYER" ? l.href === "/orders" : l.href === "/seller") && <><span className="count" aria-hidden="true">{badge > 9 ? "9+" : badge}</span><span className="sr-only">, {t("{n} baru", { n: badge })}</span></>}</Link>
       ))}
       </div>
       <div className="nav-tools">
@@ -43,6 +46,7 @@ export function Nav({ user, theme }: { user: MenuUser | null; theme: "light" | "
           {count > 0 && <span className="count" aria-hidden="true">{count}</span>}
         </Link>
       )}
+      {(role === "BUYER" || role === "SELLER") && <NotifBell role={role} />}
       {user ? <UserMenu user={user} /> : (
         <>
           <Link href="/login" className="nav-link">{t("Masuk")}</Link>

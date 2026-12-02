@@ -76,4 +76,24 @@ describe("Order", () => {
     expect(await o.sellerSummary("lain")).toMatchObject({ completedOrders: 0, earnedIdr: 0 });
   });
 
+  it("pembayaran: lapor lalu konfirmasi, hanya untuk non-COD dan pihak yang benar", async () => {
+    const o = createOrder();
+    const qr = await o.place("b", "s", [line], "ADDRESS", undefined, "jl", "", "QRIS_SIM", 0, 0);
+    expect((await o.get(qr)).paymentStatus).toBe("UNPAID");
+    await rej(o.reportPayment(qr, "x"), "FORBIDDEN");
+    await rej(o.confirmPayment(qr, "s"), "CONFLICT");
+    await o.reportPayment(qr, "b");
+    expect((await o.get(qr)).paymentStatus).toBe("REPORTED");
+    await rej(o.reportPayment(qr, "b"), "CONFLICT");
+    await rej(o.confirmPayment(qr, "b"), "FORBIDDEN");
+    await o.confirmPayment(qr, "s");
+    expect((await o.get(qr)).paymentStatus).toBe("CONFIRMED");
+    const cod = await o.place("b", "s", [line], "ADDRESS", undefined, "jl", "", "COD", 0, 0);
+    await rej(o.reportPayment(cod, "b"), "CONFLICT");
+    await o.accept(cod, "s"); await o.markReady(cod, "s"); await o.markReceived(cod, "b");
+    expect((await o.get(cod)).paymentStatus).toBe("CONFIRMED");
+    const x = await o.place("b", "s", [line], "ADDRESS", undefined, "jl", "", "TRANSFER_SIM", 0, 0);
+    await o.cancel(x, "b");
+    await rej(o.reportPayment(x, "b"), "CONFLICT");
+  });
 });

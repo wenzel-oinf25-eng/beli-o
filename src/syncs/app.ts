@@ -1,6 +1,7 @@
 import { createAuthentication } from "@/concepts/authentication";
 import { createCart } from "@/concepts/cart";
 import { createCommunity } from "@/concepts/community";
+import { createNotification } from "@/concepts/notification";
 import { createOrder } from "@/concepts/order";
 import { createPreference } from "@/concepts/preference";
 import { createProduct } from "@/concepts/product";
@@ -16,6 +17,7 @@ export interface Concepts {
   authentication: ReturnType<typeof createAuthentication>;
   cart: ReturnType<typeof createCart>;
   community: ReturnType<typeof createCommunity>;
+  notification: ReturnType<typeof createNotification>;
   order: ReturnType<typeof createOrder>;
   preference: ReturnType<typeof createPreference>;
   product: ReturnType<typeof createProduct>;
@@ -29,6 +31,7 @@ export interface Stores {
   authentication?: Parameters<typeof createAuthentication>[0];
   cart?: Parameters<typeof createCart>[0];
   community?: Parameters<typeof createCommunity>[0];
+  notification?: Parameters<typeof createNotification>[0];
   order?: Parameters<typeof createOrder>[0];
   preference?: Parameters<typeof createPreference>[0];
   product?: Parameters<typeof createProduct>[0];
@@ -46,6 +49,7 @@ export function createApp(opts: { now?: Clock; stores?: Stores } = {}) {
     authentication: wrap("Authentication", createAuthentication(o("authentication"))),
     cart: wrap("Cart", createCart(o("cart"))),
     community: wrap("Community", createCommunity(o("community"))),
+    notification: wrap("Notification", createNotification(o("notification"))),
     order: wrap("Order", createOrder(o("order"))),
     preference: wrap("Preference", createPreference(o("preference"))),
     product: wrap("Product", createProduct(o("product"))),

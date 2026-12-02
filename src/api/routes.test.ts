@@ -213,4 +213,38 @@ describe("API: validasi, peran, dan format error", () => {
     expect((await call("register", { method: "POST", body: b })).status).toBe(409);
     expect((await call("verifyEmail", { query: { token: "salah" } })).status).toBe(400);
   });
+  it("pembayaran QRIS simulasi dan notifikasi (58 sampai 62)", async () => {
+    const { app, call, signup } = setup();
+    const buyer = await signup("Bima", "bima@kampus.ac.id", "BUYER");
+    const seller = await signup("Sari", "sari@kampus.ac.id", "SELLER");
+    const p = (await call("createProduct", { method: "POST", session: seller.session, body: { title: "A", priceIdr: 1000, stock: 5 } })).json.data.id;
+    await app.concepts.cart.addItem(buyer.id, p, 1);
+    const placed = await call("placeOrder", { method: "POST", session: buyer.session, body: { handoverType: "ADDRESS", address: "Jl. Mawar", paymentMethod: "QRIS_SIM" } });
+    expect(placed.status).toBe(201);
+    const id = placed.json.data.orderIds[0];
+    // penjual dapat notifikasi pesanan baru
+    const n1 = (await call("listNotifications", { session: seller.session })).json.data;
+    expect(n1.unread).toBe(1);
+    expect(n1.items[0]).toMatchObject({ kind: "ORDER_PLACED", orderId: id });
+    // pembeli melapor bayar, penjual diberi tahu
+    expect((await call("confirmPayment", { method: "POST", session: seller.session, params: { id } })).status).toBe(409);
+    expect((await call("reportPayment", { method: "POST", session: seller.session, params: { id } })).status).toBe(403);
+    expect((await call("reportPayment", { method: "POST", session: buyer.session, params: { id } })).status).toBe(200);
+    expect((await call("reportPayment", { method: "POST", session: buyer.session, params: { id } })).status).toBe(409);
+    expect((await call("listNotifications", { session: seller.session })).json.data.items[0].kind).toBe("PAYMENT_REPORTED");
+    // penjual konfirmasi, pembeli diberi tahu
+    expect((await call("confirmPayment", { method: "POST", session: buyer.session, params: { id } })).status).toBe(403);
+    expect((await call("confirmPayment", { method: "POST", session: seller.session, params: { id } })).status).toBe(200);
+    expect((await call("getOrder", { session: buyer.session, params: { id } })).json.data.paymentStatus).toBe("CONFIRMED");
+    await call("acceptOrder", { method: "POST", session: seller.session, params: { id } });
+    const nb = (await call("listNotifications", { session: buyer.session })).json.data;
+    expect(nb.items.map((x: { kind: string }) => x.kind)).toEqual(["ORDER_ACCEPTED", "PAYMENT_CONFIRMED"]);
+    // tandai dibaca
+    expect((await call("markNotificationRead", { method: "POST", session: seller.session, params: { id: nb.items[0].id } })).status).toBe(404);
+    expect((await call("markNotificationRead", { method: "POST", session: buyer.session, params: { id: nb.items[0].id } })).status).toBe(200);
+    expect((await call("listNotifications", { session: buyer.session })).json.data.unread).toBe(1);
+    expect((await call("markAllNotificationsRead", { method: "POST", session: buyer.session })).status).toBe(200);
+    expect((await call("listNotifications", { session: buyer.session })).json.data.unread).toBe(0);
+    expect((await call("listNotifications")).status).toBe(401);
+  });
 });

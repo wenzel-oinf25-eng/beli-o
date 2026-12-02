@@ -1,6 +1,6 @@
 # Dokumentasi API dan Keterlacakan (C5)
 
-Syarat C5: minimal 15 route handler, masing-masing menjalankan satu aksi concept atau satu sync, semua input divalidasi Zod di server, kode status HTTP benar, format error konsisten. Server action tidak dihitung. Daftar di bawah berisi **57 route handler**.
+Syarat C5: minimal 15 route handler, masing-masing menjalankan satu aksi concept atau satu sync, semua input divalidasi Zod di server, kode status HTTP benar, format error konsisten. Server action tidak dihitung. Daftar di bawah berisi **62 route handler**.
 
 ## Aturan umum
 
@@ -119,6 +119,12 @@ Syarat C5: minimal 15 route handler, masing-masing menjalankan satu aksi concept
 ## Rate limiting (C7)
 
 Login, register, verify, `POST /api/account/password`, `POST /api/orders`, `POST /api/reviews`, dan `POST /api/promotions` dibatasi per IP dan per akun (misal 10 percobaan login per menit). Pelampauan mengembalikan 429.
+
+| 58 | POST | `/api/orders/:id/payment/report` | Pembeli melapor sudah membayar (QRIS atau transfer simulasi) | A: Order.reportPayment, S35 | tanpa isi | 
+| 59 | POST | `/api/orders/:id/payment/confirm` | Penjual mengonfirmasi pembayaran | A: Order.confirmPayment, S36 | tanpa isi |
+| 60 | GET | `/api/notifications` | Daftar notifikasi dan jumlah belum dibaca | A: Notification.list, unreadCount | |
+| 61 | POST | `/api/notifications/:id/read` | Tandai satu notifikasi dibaca | A: Notification.markRead | |
+| 62 | POST | `/api/notifications/read-all` | Tandai semua dibaca | A: Notification.markAllRead | |
 
 ## Catatan tambahan
 

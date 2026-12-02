@@ -12,7 +12,7 @@ interface Delegate {
   deleteMany(args: { where: object }): Promise<unknown>;
 }
 /** Klien biasa atau klien di dalam `$transaction`. */
-export type Db = Pick<PrismaClient, "user" | "session" | "verificationToken" | "product" | "category" | "productCategory" | "cart" | "cartItem" | "order" | "orderItem" | "handoverPoint" | "review" | "promotion" | "promotionSetting" | "preference" | "sellerVerification" | "community" | "communityDomain" | "membership">;
+export type Db = Pick<PrismaClient, "user" | "session" | "verificationToken" | "product" | "category" | "productCategory" | "cart" | "cartItem" | "order" | "notification" | "orderItem" | "handoverPoint" | "review" | "promotion" | "promotionSetting" | "preference" | "sellerVerification" | "community" | "communityDomain" | "membership">;
 
 const n = <T>(v: T | null | undefined): T | undefined => v ?? undefined;
 const drop = (o: Rec): Rec => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -92,12 +92,12 @@ export function prismaStores(db: Db): Stores {
         (r) => ({
           id: r.id as string, buyer: r.buyerId as string, seller: r.sellerId as string, status: r.status as "PENDING", handoverType: r.handoverType as "ADDRESS",
           handoverPoint: n(r.handoverPointId as string | null), address: (r.address as string | null) ?? "", note: (r.note as string | null) ?? "",
-          paymentMethod: r.paymentMethod as "COD", subtotalIdr: r.subtotalIdr as number, serviceFeeIdr: r.serviceFeeIdr as number,
+          paymentMethod: r.paymentMethod as "COD", paymentStatus: r.paymentStatus as "UNPAID", subtotalIdr: r.subtotalIdr as number, serviceFeeIdr: r.serviceFeeIdr as number,
           deliveryFeeIdr: r.deliveryFeeIdr as number, totalIdr: r.totalIdr as number, placedAt: r.placedAt as Date,
         }),
         (p) => ({
           id: p.id, buyerId: p.buyer, sellerId: p.seller, status: p.status, handoverType: p.handoverType, handoverPointId: p.handoverPoint,
-          address: p.address, note: p.note, paymentMethod: p.paymentMethod, subtotalIdr: p.subtotalIdr, serviceFeeIdr: p.serviceFeeIdr,
+          address: p.address, note: p.note, paymentMethod: p.paymentMethod, paymentStatus: p.paymentStatus, subtotalIdr: p.subtotalIdr, serviceFeeIdr: p.serviceFeeIdr,
           deliveryFeeIdr: p.deliveryFeeIdr, totalIdr: p.totalIdr, placedAt: p.placedAt,
         })),
       items: table(D(db.orderItem), "id",
@@ -106,6 +106,11 @@ export function prismaStores(db: Db): Stores {
       points: table(D(db.handoverPoint), "id",
         (r) => ({ id: r.id as string, name: r.name as string, description: (r.description as string | null) ?? "", isActive: r.isActive as boolean, group: n(r.groupId as string | null) }),
         (p) => ({ id: p.id, name: p.name, description: p.description, isActive: p.isActive, groupId: p.group })),
+    },
+    notification: {
+      table: table(D(db.notification), "id",
+        (r) => ({ id: r.id as string, user: r.userId as string, kind: r.kind as "ORDER_PLACED", orderId: n(r.orderId as string | null), readAt: (r.readAt as Date | null) ?? null, createdAt: r.createdAt as Date }),
+        (p) => ({ id: p.id, userId: p.user, kind: p.kind, orderId: p.orderId, readAt: p.readAt, createdAt: p.createdAt })),
     },
     review: {
       table: table(D(db.review), "id",
