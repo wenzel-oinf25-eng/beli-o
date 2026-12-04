@@ -17,10 +17,25 @@ export function ProductForm({ id }: { id?: string }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formErr, setFormErr] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imgErr, setImgErr] = useState<string>();
   useEffect(() => {
     const p = existing.data;
     if (p) setF({ title: p.title, description: p.description, priceIdr: String(p.priceIdr), stock: String(p.stock), imageUrl: p.imageUrl ?? "", categoryIds: p.categoryIds });
   }, [existing.data]);
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImgErr(undefined); setUploading(true);
+    try {
+      const fd = new FormData(); fd.append("file", file);
+      const res = await fetch("/api/uploads", { method: "POST", body: fd });
+      const j = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!res.ok || !j.url) throw new Error(j.error ?? "Gagal mengunggah gambar");
+      setF((cur) => ({ ...cur, imageUrl: j.url! }));
+    } catch (err) { setImgErr(t(err instanceof Error ? err.message : "Gagal mengunggah gambar")); }
+    finally { setUploading(false); e.target.value = ""; }
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const er: Record<string, string> = {};
@@ -47,14 +62,23 @@ export function ProductForm({ id }: { id?: string }) {
           <div style={{ flex: 1, minWidth: 160 }}><Field id="price" label={t("Harga (Rp)")} error={errors.priceIdr}><input id="price" type="number" min={1} value={f.priceIdr} onChange={(e) => setF({ ...f, priceIdr: e.target.value })} aria-describedby={errors.priceIdr ? "price-err" : undefined} aria-invalid={!!errors.priceIdr} /></Field></div>
           <div style={{ flex: 1, minWidth: 160 }}><Field id="stock" label={t("Stok")} error={errors.stock}><input id="stock" type="number" min={0} value={f.stock} onChange={(e) => setF({ ...f, stock: e.target.value })} aria-describedby={errors.stock ? "stock-err" : undefined} aria-invalid={!!errors.stock} /></Field></div>
         </div>
-        <Field id="img" label={t("Tautan gambar")} hint={t("Opsional.")}><input id="img" value={f.imageUrl} onChange={(e) => setF({ ...f, imageUrl: e.target.value })} aria-describedby="img-hint" /></Field>
+        <Field id="img" label={t("Gambar produk")} hint={t("Opsional. JPG, PNG, atau WebP, maksimal 4 MB.")} error={imgErr}>
+          <input id="img" type="file" accept="image/jpeg,image/png,image/webp" onChange={onPick} disabled={uploading} aria-describedby="img-hint" />
+        </Field>
+        {uploading && <p className="hint" role="status">{t("Mengunggah…")}</p>}
+        {f.imageUrl && !uploading && (
+          <div className="row" style={{ alignItems: "center", marginBottom: 12 }}>
+            <img src={f.imageUrl} alt={t("Pratinjau gambar")} style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 8 }} />
+            <button type="button" className="btn secondary" onClick={() => setF({ ...f, imageUrl: "" })}>{t("Hapus gambar")}</button>
+          </div>
+        )}
         <fieldset>
           <legend className="legend">{t("Kategori")}</legend>
           {cats.data?.map((c) => (
             <div className="choice" key={c.id}><input id={`c-${c.id}`} type="checkbox" checked={f.categoryIds.includes(c.id)} onChange={(e) => setF({ ...f, categoryIds: e.target.checked ? [...f.categoryIds, c.id] : f.categoryIds.filter((x) => x !== c.id) })} /><label htmlFor={`c-${c.id}`}>{c.name}</label></div>
           ))}
         </fieldset>
-        <div className="row"><button className="btn" disabled={busy}>{t(busy ? "Menyimpan…" : "Simpan")}</button><Link className="btn secondary" href="/seller">{t("Batal")}</Link></div>
+        <div className="row"><button className="btn" disabled={busy || uploading}>{t(busy ? "Menyimpan…" : "Simpan")}</button><Link className="btn secondary" href="/seller">{t("Batal")}</Link></div>
       </form>
     </div>
   );

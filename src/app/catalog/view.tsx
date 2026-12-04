@@ -4,7 +4,7 @@ import { Async, EmptyState, Field, ProductCard, type ProductView } from "@/compo
 import { useApi } from "@/lib/client-api";
 import { useT } from "@/lib/i18n";
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 15;
 
 export function CatalogView({ loggedIn }: { loggedIn: boolean }) {
   const t = useT();

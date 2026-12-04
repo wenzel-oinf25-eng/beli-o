@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 
 export function HomeView({ role, denied }: { role: "BUYER" | null; denied: boolean }) {
   const t = useT();
-  const latest = useApi<{ items: ProductView[] }>("/api/products?pageSize=4");
+  const latest = useApi<{ items: ProductView[] }>("/api/products?pageSize=5");
   const recs = useApi<ProductView[]>(role === "BUYER" ? "/api/recommendations" : null);
   return (
     <>
@@ -22,7 +22,7 @@ export function HomeView({ role, denied }: { role: "BUYER" | null; denied: boole
 
       <section aria-labelledby="new-h">
         <div className="section-head"><h2 id="new-h">{t("Produk terbaru")}</h2><Link href="/catalog">{t("Lihat semua")}</Link></div>
-        <Async s={latest} skeleton={<div className="grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 260 }} />)}</div>}
+        <Async s={latest} skeleton={<div className="grid">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" style={{ height: 260 }} />)}</div>}
           empty={(d) => (d.items.length === 0 ? <EmptyState title={t("Belum ada produk")}><p>{t("Produk pertama akan muncul di sini.")}</p></EmptyState> : null)}>
           {(d) => <div className="grid">{d.items.map((p) => <ProductCard key={p.id} p={p} />)}</div>}
         </Async>
