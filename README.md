@@ -60,3 +60,31 @@ Tes penyimpanan Prisma butuh Postgres kosong dan **mengosongkan semua tabelnya**
 - **CI:** `.github/workflows/ci.yml` (lint, tipe, tes dengan cakupan, `db:check`, build, e2e Playwright dengan axe, audit). Belum pernah dijalankan di GitHub.
 - **Deployment:** lihat `docs/deployment.md` (Vercel + Neon, `vercel.json` sudah disiapkan). URL produksi: _belum ada_.
 - **Penyimpangan kecil dari B4:** `listSearchFilter` memakai satu objek argumen; `Authentication.createAdmin` ditambahkan untuk seed dan tes (bukan aksi B4); `Order.quote` bersifat async.
+
+## Menjalankan dengan Docker
+
+```bash
+docker compose up --build            # aplikasi di http://localhost:3000, Postgres 16 di port 5432
+docker compose exec app npm run db:seed   # data demo (sekali saja)
+```
+
+## Variabel lingkungan
+
+Salin `.env.example` ke `.env`. Variabel yang dipakai: `DATABASE_URL`, `AUTH_SECRET`, `APP_URL`, `CRON_SECRET`, opsional `DIRECT_URL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`, dan `BLOB_READ_WRITE_TOKEN` (unggah gambar produk, store Vercel Blob dengan akses Public).
+
+## Menjalankan tes
+
+```bash
+npm run typecheck && npm run lint
+npm run test:cov    # tes unit dan integrasi dengan cakupan
+npm run e2e         # Playwright (butuh server berjalan dan data seed)
+```
+
+## Dokumen
+
+Semua dokumen ada di `docs/`: `api-table.md`, `permission-table.md`, `architecture.md`, `style-guide.md`, `test-plan.md`, `deployment.md`, `design-change-log.md`, `weekly.md`, `ai-log.md`, dan `lighthouse/skor.md`.
+
+## Tautan dan tim
+
+- URL aplikasi: _isi alamat Vercel_
+- Anggota dan peran: lihat `pembagian-tugas.md`
