@@ -130,3 +130,4 @@ Login, register, verify, `POST /api/account/password`, `POST /api/orders`, `POST
 
 - `GET /api/products` kini memuat `rating: {avg, count}` per item (dari `Review.ratingSummary`), dipakai kartu produk.
 - Bahasa dan tema tidak lewat API: disimpan di cookie `lang` (`id`/`en`) dan `theme` (`light`/`dark`) dan dibaca server saat render.
+- `POST /api/uploads` (khusus Seller dan Admin, multipart `file`, JPG/PNG/WebP maks. 4 MB) menyimpan gambar produk ke Vercel Blob dan mengembalikan `{ url }` yang dimasukkan ke `Product.imageUrl`. **Belum terhubung ke aksi concept atau sync** dan integrasi object storage perlu persetujuan dosen (C1.1) sebelum dihitung.
