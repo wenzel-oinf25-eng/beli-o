@@ -13,7 +13,6 @@ export default defineConfig({
         "src/api/routes/index.ts",
         "src/syncs/requests/index.ts",
         "src/lib/en/index.ts",
-        ,
         "src/lib/db.ts",
         "src/lib/mailer.ts",
         "src/api/runtime.ts",
