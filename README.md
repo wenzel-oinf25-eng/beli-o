@@ -82,9 +82,15 @@ npm run e2e         # Playwright (butuh server berjalan dan data seed)
 
 ## Dokumen
 
-Semua dokumen ada di `docs/`: `api-table.md`, `permission-table.md`, `architecture.md`, `style-guide.md`, `test-plan.md`, `deployment.md`, `design-change-log.md`, `weekly.md`, `ai-log.md`, dan `lighthouse/skor.md`.
+Semua dokumen ada di `docs/`: `api-table.md`, `permission-table.md`, `architecture.md`, `style-guide.md`, `test-plan.md`, `deployment.md`, `design-change-log.md`, `weekly.md`, `ai-log.md`, `openapi.json`, `erd.md`, `lighthouse/skor.md`, `usability/`, `ai-use-report.md`, dan `persetujuan-dosen.md`.
+
+## Ringkasan cakupan tes
+
+_Tempel keluaran `npm run test:cov` dan `go tool cover -func=cover.out | tail -1` terbaru di sini sebelum pengumpulan (C8)._
 
 ## Tautan dan tim
 
-- URL aplikasi: _isi alamat Vercel_
+- URL aplikasi: https://beli-o.vercel.app
+- URL API: https://beli-o.vercel.app/api (saat ini satu deployment dengan frontend; akan menjadi URL layanan Go setelah migrasi)
+- Health check: `/api/health`
 - Anggota dan peran: lihat `pembagian-tugas.md`

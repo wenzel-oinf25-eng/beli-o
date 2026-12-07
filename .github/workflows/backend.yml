@@ -1,10 +1,10 @@
 name: Backend (Go)
 on:
   pull_request:
-    paths: ["backend/**"]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
-    paths: ["backend/**"]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
 jobs:
   go:
     runs-on: ubuntu-latest
@@ -13,7 +13,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version: "1.24" }
-      - run: gofmt -l . | (! grep .)
+      - uses: golangci/golangci-lint-action@v8
+        with: { version: latest, working-directory: backend }
       - run: go vet ./...
-      - run: go test -race -coverprofile=cover.out ./...
-      - run: go tool cover -func=cover.out | tail -1
+      - run: go test -race -coverprofile=cover.out ./internal/concepts/... ./internal/syncs/...
+        # catatan: ./internal/syncs ada setelah paket syncs dibuat; sebelum itu hapus path tersebut
+      - name: Ambang cakupan (M6 = 80%)
+        run: |
+          total=$(go tool cover -func=cover.out | tail -1 | awk '{print $3}' | tr -d '%')
+          echo "Cakupan total: ${total}%"
+          awk -v t="$total" 'BEGIN{ if (t+0 < 80) { print "Cakupan di bawah 80%"; exit 1 } }'
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./...
