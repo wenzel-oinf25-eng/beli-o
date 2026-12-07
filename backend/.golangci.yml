@@ -17,7 +17,7 @@ linters:
               desc: concept tidak boleh mengimpor integrations
         # Concept A tidak boleh mengimpor concept B (tiap paket concept hanya boleh dirinya sendiri).
         no-cross-concept:
-          files: ["**/internal/concepts/authentication/**", "**/internal/concepts/cart/**", "**/internal/concepts/community/**", "**/internal/concepts/notification/**", "**/internal/concepts/promotion/**", "**/internal/concepts/review/**", "**/internal/concepts/sellerverification/**"]
+          files: ["**/internal/concepts/authentication/**", "**/internal/concepts/cart/**", "**/internal/concepts/order/**", "**/internal/concepts/product/**", "**/internal/concepts/community/**", "**/internal/concepts/notification/**", "**/internal/concepts/promotion/**", "**/internal/concepts/review/**", "**/internal/concepts/sellerverification/**"]
           deny:
             - pkg: belio/internal/concepts
               desc: concept tidak boleh mengimpor concept lain (simpan ID saja)
