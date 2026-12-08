@@ -744,7 +744,7 @@ func TestAccountEndpoints(t *testing.T) {
 	t.Run("password/requires_current_password", func(t *testing.T) {
 		code, _, _ := citra.do("POST", "/api/v1/account/password", map[string]string{"currentPassword": "salah-salah", "newPassword": "kata-sandi-baru"}) // #nosec G101 -- password salah untuk pengujian
 		expect(t, code, 401, "sandi lama salah")
-		code, _, _ = citra.do("POST", "/api/v1/account/password", map[string]string{"currentPassword": pw, "newPassword": "kata-sandi-baru"})
+		code, _, _ = citra.do("POST", "/api/v1/account/password", map[string]string{"currentPassword": pw, "newPassword": "kata-sandi-baru"}) // #nosec G101 -- password baru untuk pengujian
 		expect(t, code, 204, "ganti sandi")
 	})
 	t.Run("handover_points/effects_admin_adds_and_toggles", func(t *testing.T) {
@@ -759,9 +759,9 @@ func TestAccountEndpoints(t *testing.T) {
 		expect(t, code, 204, "nonaktifkan")
 	})
 	t.Run("delete_account/requires_password_and_effects_removes_account", func(t *testing.T) {
-		code, _, _ := citra.do("DELETE", "/api/v1/account", map[string]string{"password": "salah-salah"})
+		code, _, _ := citra.do("DELETE", "/api/v1/account", map[string]string{"password": "salah-salah"}) // #nosec G101 -- password salah untuk pengujian
 		expect(t, code, 401, "sandi salah")
-		code, _, _ = citra.do("DELETE", "/api/v1/account", map[string]string{"password": "kata-sandi-baru"})
+		code, _, _ = citra.do("DELETE", "/api/v1/account", map[string]string{"password": "kata-sandi-baru"}) // #nosec G101 -- password pengujian
 		expect(t, code, 204, "hapus akun")
 		code, _, _ = citra.do("GET", "/api/v1/auth/me", nil)
 		expect(t, code, 401, "sesi setelah hapus akun")
