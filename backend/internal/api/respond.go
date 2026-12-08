@@ -40,9 +40,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func ok(w http.ResponseWriter, data any)      { writeJSON(w, http.StatusOK, map[string]any{"data": data}) }
-func created(w http.ResponseWriter, data any) { writeJSON(w, http.StatusCreated, map[string]any{"data": data}) }
-func noContent(w http.ResponseWriter)         { w.WriteHeader(http.StatusNoContent) }
+func ok(w http.ResponseWriter, data any) { writeJSON(w, http.StatusOK, map[string]any{"data": data}) }
+func created(w http.ResponseWriter, data any) {
+	writeJSON(w, http.StatusCreated, map[string]any{"data": data})
+}
+func noContent(w http.ResponseWriter) { w.WriteHeader(http.StatusNoContent) }
 
 // list menulis daftar berhalaman; total < 0 berarti jumlah keseluruhan tidak diketahui.
 func list(w http.ResponseWriter, data any, page, size, total int) {
