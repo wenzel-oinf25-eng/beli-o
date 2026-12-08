@@ -81,9 +81,8 @@ jobs:
         with: { name: playwright-report, path: "test-results\nplaywright-report", if-no-files-found: ignore }
 
   audit:
-    name: Audit dependensi (tidak memblokir)
+    name: Audit dependensi (memblokir bila ada high/critical)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

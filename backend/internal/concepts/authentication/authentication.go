@@ -1,13 +1,9 @@
 // Package authentication: concept Authentication (tidak dihitung dalam batas concept).
-// Hash kata sandi memakai PBKDF2-SHA256 dari pustaka standar Go 1.24; ganti ke argon2id
-// (golang.org/x/crypto) saat dependensi bisa diunduh. Tidak boleh mengimpor concept lain.
+// Hash kata sandi memakai argon2id (lihat password.go). Tidak boleh mengimpor concept lain.
 package authentication
 
 import (
-	"crypto/pbkdf2"
 	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"regexp"
 	"strings"
@@ -77,33 +73,10 @@ func New(o Options) *Store {
 
 var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
-const iterations = 120_000
-
 func randHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-func hashPassword(pw string) string {
-	salt := make([]byte, 16)
-	_, _ = rand.Read(salt)
-	k, _ := pbkdf2.Key(sha256.New, pw, salt, iterations, 32)
-	return hex.EncodeToString(salt) + ":" + hex.EncodeToString(k)
-}
-
-func checkPassword(pw, stored string) bool {
-	s, h, ok := strings.Cut(stored, ":")
-	if !ok || s == "" || h == "" {
-		return false
-	}
-	salt, err1 := hex.DecodeString(s)
-	want, err2 := hex.DecodeString(h)
-	if err1 != nil || err2 != nil {
-		return false
-	}
-	k, err := pbkdf2.Key(sha256.New, pw, salt, iterations, 32)
-	return err == nil && subtle.ConstantTimeCompare(k, want) == 1
 }
 
 func (s *Store) byEmail(email string) *user {

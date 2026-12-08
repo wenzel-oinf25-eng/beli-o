@@ -1,4 +1,4 @@
-# Beli-O
+﻿# Beli-O
 
 Marketplace komunitas kampus. Next.js (App Router) + TypeScript, PostgreSQL + Prisma, Zod, Vitest, Playwright.
 
@@ -52,7 +52,7 @@ Tes penyimpanan Prisma butuh Postgres kosong dan **mengosongkan semua tabelnya**
 - **Terakhir dijalankan (24 Nov 2026, build produksi, Postgres 16 dari migrasi):** 55 tes unit/integrasi lulus (termasuk tes penyimpanan Prisma), 5 tes Playwright lulus (termasuk axe pada halaman publik), `eslint` 0 error.
 - **Catatan kualitas:** angka axe dan Lighthouse di atas diukur sebelum penyegaran tampilan, tema gelap, dan dua bahasa. Ukur ulang sebelum dilaporkan, dan jalankan ulang tes Playwright.
 - **Fitur tambahan UI:** bintang rating yang bisa diklik, dashboard penjual dengan penghasilan dan rating, menu avatar dan halaman `/account` (edit nama, ubah password), dua bahasa (ID/EN), tema terang/gelap, dan tata letak ponsel (bilah tab bawah).
-- **Lighthouse (build produksi, seluler, 15 halaman, lihat `docs/lighthouse/skor.md`):** performa 93–100 dan aksesibilitas 98–100 pada semua halaman. Jangan ukur pada `npm run dev` (skor performa jauh lebih rendah) atau pada halaman yang dialihkan ke login.
+- **Lighthouse (build produksi, seluler, 15 halaman, lihat `docs/lighthouse/skor.md`):** performa 93ÔÇô100 dan aksesibilitas 98ÔÇô100 pada semua halaman. Jangan ukur pada `npm run dev` (skor performa jauh lebih rendah) atau pada halaman yang dialihkan ke login.
 - **Skema berubah:** `Review.reply` dan `repliedAt` ditambahkan. Folder `prisma/migrations` sudah memuatnya. Jalankan `npx prisma migrate deploy` setelah mengganti kode.
 - **Belum ada:** pengukuran Lighthouse pada aplikasi yang sudah di-deploy, prototipe Figma Part D.
 - **Variabel lingkungan:** `DATABASE_URL`, `AUTH_SECRET`, `APP_URL`, `CRON_SECRET` (lihat `.env.example`). Email verifikasi sementara dicetak ke log server (`src/lib/mailer.ts`).
@@ -82,9 +82,15 @@ npm run e2e         # Playwright (butuh server berjalan dan data seed)
 
 ## Dokumen
 
-Semua dokumen ada di `docs/`: `api-table.md`, `permission-table.md`, `architecture.md`, `style-guide.md`, `test-plan.md`, `deployment.md`, `design-change-log.md`, `weekly.md`, `ai-log.md`, dan `lighthouse/skor.md`.
+Semua dokumen ada di `docs/`: `api-table.md`, `permission-table.md`, `architecture.md`, `style-guide.md`, `test-plan.md`, `deployment.md`, `design-change-log.md`, `weekly.md`, `ai-log.md`, `openapi.json`, `erd.md`, `lighthouse/skor.md`, `usability/`, `ai-use-report.md`, dan `persetujuan-dosen.md`.
+
+## Ringkasan cakupan tes
+
+_Tempel keluaran `npm run test:cov` dan `go tool cover -func=cover.out | tail -1` terbaru di sini sebelum pengumpulan (C8)._
 
 ## Tautan dan tim
 
-- URL aplikasi: _isi alamat Vercel_
+- URL aplikasi: https://beli-o.vercel.app
+- URL API: https://beli-o.vercel.app/api (saat ini satu deployment dengan frontend; akan menjadi URL layanan Go setelah migrasi)
+- Health check: `/api/health`
 - Anggota dan peran: lihat `pembagian-tugas.md`
