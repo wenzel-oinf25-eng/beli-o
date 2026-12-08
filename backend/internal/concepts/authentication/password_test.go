@@ -13,7 +13,10 @@ func TestPasswordHash(t *testing.T) {
 		}
 	})
 	t.Run("hash_is_salted", func(t *testing.T) {
-		if hashPassword("sama") == hashPassword("sama") {
+		hash1 := hashPassword("sama")
+		hash2 := hashPassword("sama")
+
+		if hash1 == hash2 {
 			t.Fatal("dua hash kata sandi yang sama tidak boleh identik")
 		}
 	})

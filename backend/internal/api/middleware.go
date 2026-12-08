@@ -49,13 +49,27 @@ func cookieToken(r *http.Request) string {
 }
 
 func (s *Server) setSession(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", MaxAge: 7 * 24 * 3600,
-		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: s.cfg.SameSite})
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- Secure dan SameSite mengikuti konfigurasi server
+		Name:     cookieName,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   7 * 24 * 3600,
+		HttpOnly: true,
+		Secure:   s.cfg.CookieSecure,
+		SameSite: s.cfg.SameSite,
+	})
 }
 
 func (s *Server) clearSession(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: s.cfg.SameSite})
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- Secure dan SameSite mengikuti konfigurasi server
+		Name:     cookieName,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   s.cfg.CookieSecure,
+		SameSite: s.cfg.SameSite,
+	})
 }
 
 // securityHeaders: header keamanan standar untuk semua respons API.

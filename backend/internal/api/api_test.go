@@ -74,8 +74,16 @@ func (c *client) do(method, path string, body any, hdr ...[2]string) (int, map[s
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			c.t.Errorf("gagal menutup response body: %v", err)
+		}
+	}()
+
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.t.Fatalf("gagal membaca response body: %v", err)
+	}
 	var m map[string]any
 	_ = json.Unmarshal(raw, &m)
 	return resp.StatusCode, m, resp.Header
@@ -173,7 +181,7 @@ func TestAuthFlow(t *testing.T) {
 		expect(t, code, 204, "verifikasi")
 	})
 	t.Run("login/requires_correct_password", func(t *testing.T) {
-		code, body, _ := c.do("POST", "/api/v1/auth/login", map[string]string{"email": reg["email"], "password": "salah-salah"})
+		code, body, _ := c.do("POST", "/api/v1/auth/login", map[string]string{"email": reg["email"], "password": "salah-salah"}) // #nosec G101 -- password salah untuk pengujian autentikasi
 		expect(t, code, 401, "kata sandi salah")
 		if errCode(body) != "UNAUTHENTICATED" {
 			t.Fatalf("kode = %s", errCode(body))
@@ -264,7 +272,7 @@ func TestCSRFAndCORS(t *testing.T) {
 func TestRateLimit(t *testing.T) {
 	srv, _ := newServer(t, func(c *Config) { c.AuthPerMinute = 3 })
 	c := newClient(t, srv)
-	bad := map[string]string{"email": "bima@kampus.ac.id", "password": "salah-salah"}
+	bad := map[string]string{"email": "bima@kampus.ac.id", "password": "salah-salah"} // #nosec G101 -- kredensial palsu untuk pengujian rate limit
 	for i := 0; i < 3; i++ {
 		code, _, _ := c.do("POST", "/api/v1/auth/login", bad)
 		expect(t, code, 401, "percobaan login")
@@ -734,7 +742,7 @@ func TestAccountEndpoints(t *testing.T) {
 		}
 	})
 	t.Run("password/requires_current_password", func(t *testing.T) {
-		code, _, _ := citra.do("POST", "/api/v1/account/password", map[string]string{"currentPassword": "salah-salah", "newPassword": "kata-sandi-baru"})
+		code, _, _ := citra.do("POST", "/api/v1/account/password", map[string]string{"currentPassword": "salah-salah", "newPassword": "kata-sandi-baru"}) // #nosec G101 -- password salah untuk pengujian
 		expect(t, code, 401, "sandi lama salah")
 		code, _, _ = citra.do("POST", "/api/v1/account/password", map[string]string{"currentPassword": pw, "newPassword": "kata-sandi-baru"})
 		expect(t, code, 204, "ganti sandi")
