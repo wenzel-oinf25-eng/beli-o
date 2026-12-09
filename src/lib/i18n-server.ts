@@ -5,4 +5,4 @@ export async function getLang(): Promise<Lang> { return (await cookies()).get("l
 export async function getTheme(): Promise<"light" | "dark" | null> { const v = (await cookies()).get("theme")?.value; return v === "dark" || v === "light" ? v : null; }
 export async function getT() { const l = await getLang(); return (id: string, vars?: Record<string, string | number>) => translate(l, id, vars); }
 
-// GAERO WES
+// GAERO WES 1
