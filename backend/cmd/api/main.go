@@ -14,6 +14,7 @@ import (
 
 	"belio/internal/api"
 	"belio/internal/concepts/authentication"
+	"belio/internal/concepts/cart"
 	"belio/internal/database"
 	"belio/internal/seed"
 	"belio/internal/syncs"
@@ -78,6 +79,16 @@ func main() {
 	}
 
 	concepts.Auth = authStore
+
+	// Ganti Cart in-memory dengan PostgreSQL.
+	cartStore, err := cart.NewWithDB(db)
+	if err != nil {
+		log.Error("gagal membuat cart store", "err", err)
+		os.Exit(1)
+	}
+
+	concepts.Cart = cartStore
+
 	app := syncs.New(concepts)
 	if flag("SEED_DEMO") {
 		pw := os.Getenv("SEED_PASSWORD")

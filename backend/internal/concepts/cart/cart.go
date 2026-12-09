@@ -185,6 +185,9 @@ func (c *Cart) Clear(buyer string) error {
 
 // Summary: requires keranjang ada.
 func (c *Cart) Summary(buyer string) ([]Line, error) {
+	if c.db != nil {
+		return c.summaryDB(buyer)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r, err := c.needCart(buyer)
@@ -202,6 +205,10 @@ func (c *Cart) Summary(buyer string) ([]Line, error) {
 
 // DeleteCart: tidak ada requires; aman dipanggil berulang.
 func (c *Cart) DeleteCart(buyer string) {
+	if c.db != nil {
+		c.deleteCartDB(buyer)
+		return
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r := c.cartOf(buyer)
