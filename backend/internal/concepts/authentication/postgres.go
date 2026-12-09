@@ -32,7 +32,7 @@ func (s *Store) registerDB(name, email, password string, role Role) (Registratio
 	if err != nil {
 		return Registration{}, fmt.Errorf("mulai transaksi registrasi: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	userID := id.New()
 	token := randHex(24)
@@ -76,7 +76,7 @@ func (s *Store) verifyEmailDB(token string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("mulai transaksi verifikasi: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	var userID string
 	var expires time.Time
@@ -343,7 +343,7 @@ func (s *Store) deleteAccountDB(userID, password string) error {
 	if err != nil {
 		return fmt.Errorf("mulai transaksi hapus akun: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	var passwordHash string
 

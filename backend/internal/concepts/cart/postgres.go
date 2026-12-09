@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
 	"belio/internal/errs"
 	"belio/internal/id"
@@ -31,7 +30,7 @@ func (c *Cart) addItemDB(buyer, item string, quantity int) error {
 	if err != nil {
 		return fmt.Errorf("mulai transaksi tambah item keranjang: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	cartID := id.New()
 
@@ -183,23 +182,11 @@ func (c *Cart) removeItemsDB(buyer string, removeSet []string) error {
 	if len(removeSet) == 0 {
 		return nil
 	}
-
-	placeholders := make([]string, len(removeSet))
-	args := make([]any, 0, len(removeSet)+1)
-	args = append(args, cartID)
-
-	for i, item := range removeSet {
-		placeholders[i] = fmt.Sprintf("$%d", i+2)
-		args = append(args, item)
-	}
-
-	query := `
-		DELETE FROM "CartItem"
-		WHERE "cartId" = $1
-		  AND "itemId" IN (` + strings.Join(placeholders, ",") + `)
-	`
-
-	_, err = c.db.Exec(query, args...)
+	_, err = c.db.Exec(`
+    DELETE FROM "CartItem"
+    WHERE "cartId" = $1
+      AND "itemId" = ANY($2)
+`, cartID, removeSet)
 	if err != nil {
 		return fmt.Errorf("hapus beberapa item keranjang: %w", err)
 	}
@@ -269,7 +256,7 @@ func (c *Cart) summaryDB(buyer string) ([]Line, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ambil item keranjang: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	out := []Line{}
 	for rows.Next() {

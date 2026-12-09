@@ -66,7 +66,7 @@ func main() {
 		log.Error("gagal menghubungkan PostgreSQL", "err", err)
 		os.Exit(1)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	// Buat seluruh konsep aplikasi.
 	concepts := syncs.NewConcepts(nil)
