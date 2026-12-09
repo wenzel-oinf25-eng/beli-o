@@ -13,6 +13,8 @@ import (
 
 	"belio/internal/errs"
 	"belio/internal/id"
+
+	"database/sql"
 )
 
 type Role string
@@ -53,6 +55,7 @@ type Options struct {
 type Store struct {
 	mu       sync.Mutex
 	o        Options
+	db       *sql.DB
 	users    []*user
 	sessions []*session
 	tokens   []*vtoken
@@ -105,6 +108,9 @@ func (s *Store) Register(name, email, password string, role Role) (Registration,
 	if strings.TrimSpace(name) == "" || len(password) < 8 || !emailRe.MatchString(email) {
 		return Registration{}, errs.New(errs.Invalid, "Data registrasi tidak valid")
 	}
+	if s.db != nil {
+		return s.registerDB(name, email, password, role)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.byEmail(email) != nil {
@@ -119,8 +125,15 @@ func (s *Store) Register(name, email, password string, role Role) (Registration,
 
 // VerifyEmail: requires token ada dan belum kedaluwarsa.
 func (s *Store) VerifyEmail(token string) (string, error) {
+	// Gunakan PostgreSQL jika koneksi DB tersedia.
+	if s.db != nil {
+		return s.verifyEmailDB(token)
+	}
+
+	// Jika tidak, gunakan in-memory.
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	for i, t := range s.tokens {
 		if t.token == token && !t.expires.Before(s.o.Now()) {
 			u, err := s.need(t.user)
@@ -138,6 +151,9 @@ func (s *Store) VerifyEmail(token string) (string, error) {
 
 // Login: requires email dan kata sandi cocok (UNAUTHENTICATED) dan email terverifikasi (FORBIDDEN).
 func (s *Store) Login(email, password string) (string, error) {
+	if s.db != nil {
+		return s.loginDB(email, password)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u := s.byEmail(email)
@@ -154,6 +170,10 @@ func (s *Store) Login(email, password string) (string, error) {
 
 // Logout: requires sesi ada.
 func (s *Store) Logout(token string) error {
+	if s.db != nil {
+		return s.logoutDB(token)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, ss := range s.sessions {
@@ -167,6 +187,10 @@ func (s *Store) Logout(token string) error {
 
 // GetUser: requires sesi ada dan belum kedaluwarsa.
 func (s *Store) GetUser(token string) (string, error) {
+	if s.db != nil {
+		return s.getUserDB(token)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, ss := range s.sessions {
@@ -178,6 +202,9 @@ func (s *Store) GetUser(token string) (string, error) {
 }
 
 func (s *Store) GetRole(userID string) (Role, error) {
+	if s.db != nil {
+		return s.getRoleDB(userID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, err := s.need(userID)
@@ -188,6 +215,9 @@ func (s *Store) GetRole(userID string) (Role, error) {
 }
 
 func (s *Store) ProfileOf(userID string) (Profile, error) {
+	if s.db != nil {
+		return s.profileOfDB(userID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, err := s.need(userID)
@@ -199,6 +229,9 @@ func (s *Store) ProfileOf(userID string) (Profile, error) {
 
 // UpdateProfile: requires pengguna ada dan nama 1..80 karakter.
 func (s *Store) UpdateProfile(userID, name string) error {
+	if s.db != nil {
+		return s.updateProfileDB(userID, name)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, err := s.need(userID)
@@ -215,6 +248,9 @@ func (s *Store) UpdateProfile(userID, name string) error {
 
 // ChangePassword: requires kata sandi saat ini benar, baru >= 8 dan berbeda.
 func (s *Store) ChangePassword(userID, current, next string) error {
+	if s.db != nil {
+		return s.changePasswordDB(userID, current, next)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, err := s.need(userID)
@@ -236,6 +272,9 @@ func (s *Store) ChangePassword(userID, current, next string) error {
 
 // DeleteAccount: requires kata sandi benar. effects: mencabut sesi dan menganonimkan akun.
 func (s *Store) DeleteAccount(userID, password string) error {
+	if s.db != nil {
+		return s.deleteAccountDB(userID, password)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, err := s.need(userID)
@@ -258,10 +297,22 @@ func (s *Store) DeleteAccount(userID, password string) error {
 
 // CreateAdmin dipakai seed dan tes. Bukan aksi B4.
 func (s *Store) CreateAdmin(name, email, password string) string {
+	if s.db != nil {
+		return s.createAdminDB(name, email, password)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
 	now := s.o.Now()
-	u := &user{id: id.New(), name: name, email: strings.ToLower(email), hash: hashPassword(password), role: Admin, verifiedAt: &now}
+	u := &user{
+		id:         id.New(),
+		name:       name,
+		email:      strings.ToLower(email),
+		hash:       hashPassword(password),
+		role:       Admin,
+		verifiedAt: &now,
+	}
 	s.users = append(s.users, u)
 	return u.id
 }

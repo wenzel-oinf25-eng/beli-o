@@ -2,6 +2,7 @@
 package cart
 
 import (
+	"database/sql"
 	"sync"
 	"time"
 
@@ -24,6 +25,7 @@ type cartRow struct {
 type Cart struct {
 	mu    sync.Mutex
 	now   func() time.Time
+	db    *sql.DB
 	carts []*cartRow
 	lines []*Line
 }
@@ -81,6 +83,9 @@ func (c *Cart) drop(keep func(*Line) bool) {
 
 // AddItem: requires quantity >= 1. effects: menambah atau menggabungkan baris item.
 func (c *Cart) AddItem(buyer, item string, quantity int) error {
+	if c.db != nil {
+		return c.addItemDB(buyer, item, quantity)
+	}
 	if quantity < 1 {
 		return errs.New(errs.Invalid, "quantity minimal 1")
 	}
@@ -104,6 +109,9 @@ func (c *Cart) AddItem(buyer, item string, quantity int) error {
 
 // UpdateQuantity: requires baris milik pembeli dan newQuantity >= 1.
 func (c *Cart) UpdateQuantity(cartItemID, buyer string, newQuantity int) error {
+	if c.db != nil {
+		return c.updateQuantityDB(cartItemID, buyer, newQuantity)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	l, r, err := c.owned(cartItemID, buyer)
@@ -120,6 +128,9 @@ func (c *Cart) UpdateQuantity(cartItemID, buyer string, newQuantity int) error {
 
 // RemoveItem: requires baris milik pembeli.
 func (c *Cart) RemoveItem(cartItemID, buyer string) error {
+	if c.db != nil {
+		return c.removeItemDB(cartItemID, buyer)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	l, r, err := c.owned(cartItemID, buyer)
@@ -133,6 +144,9 @@ func (c *Cart) RemoveItem(cartItemID, buyer string) error {
 
 // RemoveItems: requires keranjang ada. effects: menghapus baris untuk item dalam removeSet.
 func (c *Cart) RemoveItems(buyer string, removeSet []string) error {
+	if c.db != nil {
+		return c.removeItemsDB(buyer, removeSet)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r, err := c.needCart(buyer)
@@ -156,6 +170,9 @@ func (c *Cart) RemoveItems(buyer string, removeSet []string) error {
 
 // Clear: requires keranjang ada.
 func (c *Cart) Clear(buyer string) error {
+	if c.db != nil {
+		return c.clearDB(buyer)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r, err := c.needCart(buyer)

@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: belio
       POSTGRES_PASSWORD: belio
       POSTGRES_DB: belio
-    ports: ["5432:5432"]
+    ports: ["5433:5432"]
     volumes: [dbdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U belio"]

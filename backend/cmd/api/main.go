@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"belio/internal/api"
+	"belio/internal/concepts/authentication"
+	"belio/internal/database"
 	"belio/internal/seed"
 	"belio/internal/syncs"
 )
@@ -54,7 +56,29 @@ func main() {
 		os.Exit(1)
 	}
 
-	app := syncs.New(syncs.NewConcepts(nil))
+	// Hubungkan backend ke PostgreSQL.
+	dbCtx, cancelDB := context.WithTimeout(context.Background(), 5*time.Second)
+	db, err := database.Open(dbCtx, os.Getenv("DATABASE_URL"))
+	cancelDB()
+
+	if err != nil {
+		log.Error("gagal menghubungkan PostgreSQL", "err", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	// Buat seluruh konsep aplikasi.
+	concepts := syncs.NewConcepts(nil)
+
+	// Ganti authentication in-memory dengan PostgreSQL.
+	authStore, err := authentication.NewWithDB(authentication.Options{}, db)
+	if err != nil {
+		log.Error("gagal membuat authentication store", "err", err)
+		os.Exit(1)
+	}
+
+	concepts.Auth = authStore
+	app := syncs.New(concepts)
 	if flag("SEED_DEMO") {
 		pw := os.Getenv("SEED_PASSWORD")
 		if len(pw) < 8 {
