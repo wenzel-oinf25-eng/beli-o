@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
 import { describe, Field } from "@/components/ui";
 import { api, ApiError } from "@/lib/client-api";
 import { useT } from "@/lib/i18n";
@@ -14,31 +13,28 @@ export function RegisterForm() {
   const [formError, setFormError] = useState<string>();
   const [sent, setSent] = useState<string>();
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => router.push("/login"), 3000);
+    return () => clearTimeout(timer);
+  }, [sent, router]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const email = String(f.get("email"));
-    const password = String(f.get("password"));
     setBusy(true);
     setErrors({});
     setFormError(undefined);
     try {
       await api("/api/auth/register", {
         method: "POST",
-        body: { name: f.get("name"), email, password, role: f.get("role") },
-      });
-      if (process.env.NEXT_PUBLIC_AUTO_VERIFY === "true") {
-        const r = await signIn("credentials", {
+        body: {
+          name: f.get("name"),
           email,
-          password,
-          redirect: false,
-        });
-        if (r && !r.error) {
-          router.push("/");
-          router.refresh();
-          return;
-        }
-      }
+          password: f.get("password"),
+          role: f.get("role"),
+        },
+      });
       setSent(email);
     } catch (err) {
       if (err instanceof ApiError && err.code === "VALIDATION_FAILED") {
