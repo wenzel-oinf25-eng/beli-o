@@ -3,6 +3,7 @@
 package order
 
 import (
+	"database/sql"
 	"strings"
 	"sync"
 	"time"
@@ -116,6 +117,7 @@ type SellerReport struct {
 type Order struct {
 	mu     sync.Mutex
 	now    func() time.Time
+	db     *sql.DB // nil = penyimpanan memori
 	orders []*Row
 	items  []*ItemRow
 	points []*HandoverPoint
@@ -170,22 +172,40 @@ func (o *Order) Quote(items []Line, serviceFee, deliveryFee int) (Totals, error)
 	return totals(items, serviceFee, deliveryFee)
 }
 
+func requireAddress(address string) error {
+	if strings.TrimSpace(address) == "" {
+		return errs.New(errs.Invalid, "address wajib untuk pengantaran")
+	}
+	return nil
+}
+
+func validatePlace(buyer, seller string, items []Line, ht HandoverType, pm PaymentMethod, serviceFee, deliveryFee int) (Totals, error) {
+	t, err := totals(items, serviceFee, deliveryFee)
+	if err != nil {
+		return Totals{}, err
+	}
+	if buyer == seller {
+		return Totals{}, errs.New(errs.Invalid, "Pembeli tidak boleh sama dengan penjual")
+	}
+	if pm != COD && pm != TransferSim && pm != QRISSim {
+		return Totals{}, errs.New(errs.Invalid, "paymentMethod tidak valid")
+	}
+	if ht != MeetingPoint && ht != Address {
+		return Totals{}, errs.New(errs.Invalid, "handoverType tidak valid")
+	}
+	return t, nil
+}
+
 // Place: requires input valid, pembeli != penjual, metode bayar dan tipe serah terima valid,
 // titik temu aktif (MEETING_POINT) atau alamat tidak kosong (ADDRESS).
 // effects: pesanan PENDING dan UNPAID beserta barisnya.
 func (o *Order) Place(buyer, seller string, items []Line, ht HandoverType, pointID, address, note string, pm PaymentMethod, serviceFee, deliveryFee int) (string, error) {
-	t, err := totals(items, serviceFee, deliveryFee)
+	if o.db != nil {
+		return o.placeDB(buyer, seller, items, ht, pointID, address, note, pm, serviceFee, deliveryFee)
+	}
+	t, err := validatePlace(buyer, seller, items, ht, pm, serviceFee, deliveryFee)
 	if err != nil {
 		return "", err
-	}
-	if buyer == seller {
-		return "", errs.New(errs.Invalid, "Pembeli tidak boleh sama dengan penjual")
-	}
-	if pm != COD && pm != TransferSim && pm != QRISSim {
-		return "", errs.New(errs.Invalid, "paymentMethod tidak valid")
-	}
-	if ht != MeetingPoint && ht != Address {
-		return "", errs.New(errs.Invalid, "handoverType tidak valid")
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -193,8 +213,8 @@ func (o *Order) Place(buyer, seller string, items []Line, ht HandoverType, point
 		if h := o.point(pointID); h == nil || !h.IsActive {
 			return "", errs.New(errs.Invalid, "Titik temu tidak tersedia")
 		}
-	} else if strings.TrimSpace(address) == "" {
-		return "", errs.New(errs.Invalid, "address wajib untuk pengantaran")
+	} else if err := requireAddress(address); err != nil {
+		return "", err
 	}
 	r := &Row{
 		ID: id.New(), Buyer: buyer, Seller: seller, Status: Pending, HandoverType: ht,
@@ -211,114 +231,131 @@ func (o *Order) Place(buyer, seller string, items []Line, ht HandoverType, point
 	return r.ID, nil
 }
 
-// Accept: requires penjual pesanan dan status PENDING.
-func (o *Order) Accept(orderID, seller string) error {
+// mutate menerapkan aturan transisi pada satu pesanan secara atomik.
+func (o *Order) mutate(orderID string, rule func(*Row) error) error {
+	if o.db != nil {
+		return o.mutateDB(orderID, rule)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	r, err := o.need(orderID)
 	if err != nil {
 		return err
 	}
-	if r.Seller != seller || r.Status != Pending {
-		return errs.New(errs.Conflict, "Pesanan tidak bisa diterima")
+	return rule(r)
+}
+
+// Accept: requires penjual pesanan dan status PENDING.
+func (o *Order) Accept(orderID, seller string) error {
+	return o.mutate(orderID, accept(seller))
+}
+
+func accept(seller string) func(*Row) error {
+	return func(r *Row) error {
+		if r.Seller != seller || r.Status != Pending {
+			return errs.New(errs.Conflict, "Pesanan tidak bisa diterima")
+		}
+		r.Status = Accepted
+		return nil
 	}
-	r.Status = Accepted
-	return nil
 }
 
 // MarkReady: requires penjual pesanan dan status ACCEPTED.
 func (o *Order) MarkReady(orderID, seller string) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	r, err := o.need(orderID)
-	if err != nil {
-		return err
+	return o.mutate(orderID, markReady(seller))
+}
+
+func markReady(seller string) func(*Row) error {
+	return func(r *Row) error {
+		if r.Seller != seller || r.Status != Accepted {
+			return errs.New(errs.Conflict, "Pesanan belum bisa ditandai siap")
+		}
+		r.Status = Ready
+		return nil
 	}
-	if r.Seller != seller || r.Status != Accepted {
-		return errs.New(errs.Conflict, "Pesanan belum bisa ditandai siap")
-	}
-	r.Status = Ready
-	return nil
 }
 
 // MarkReceived: requires pembeli pesanan dan status READY. effects: COD otomatis CONFIRMED.
 func (o *Order) MarkReceived(orderID, buyer string) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	r, err := o.need(orderID)
-	if err != nil {
-		return err
+	return o.mutate(orderID, markReceived(buyer))
+}
+
+func markReceived(buyer string) func(*Row) error {
+	return func(r *Row) error {
+		if r.Buyer != buyer || r.Status != Ready {
+			return errs.New(errs.Conflict, "Pesanan belum bisa ditandai diterima")
+		}
+		r.Status = Received
+		if r.PaymentMethod == COD {
+			r.PaymentStatus = Confirmed
+		}
+		return nil
 	}
-	if r.Buyer != buyer || r.Status != Ready {
-		return errs.New(errs.Conflict, "Pesanan belum bisa ditandai diterima")
-	}
-	r.Status = Received
-	if r.PaymentMethod == COD {
-		r.PaymentStatus = Confirmed
-	}
-	return nil
 }
 
 // ReportPayment: pembeli melapor sudah membayar (transfer atau QRIS simulasi).
 // requires pembeli pesanan, bukan COD, status terbuka, dan masih UNPAID.
 func (o *Order) ReportPayment(orderID, buyer string) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	r, err := o.need(orderID)
-	if err != nil {
-		return err
+	return o.mutate(orderID, reportPayment(buyer))
+}
+
+func reportPayment(buyer string) func(*Row) error {
+	return func(r *Row) error {
+		if r.Buyer != buyer {
+			return errs.New(errs.Forbidden, "Bukan pembeli pesanan ini")
+		}
+		if r.PaymentMethod == COD {
+			return errs.New(errs.Conflict, "Pesanan COD dibayar saat serah terima")
+		}
+		if !isOpen(r.Status) || r.PaymentStatus != Unpaid {
+			return errs.New(errs.Conflict, "Pembayaran tidak bisa dilaporkan")
+		}
+		r.PaymentStatus = Reported
+		return nil
 	}
-	if r.Buyer != buyer {
-		return errs.New(errs.Forbidden, "Bukan pembeli pesanan ini")
-	}
-	if r.PaymentMethod == COD {
-		return errs.New(errs.Conflict, "Pesanan COD dibayar saat serah terima")
-	}
-	if !isOpen(r.Status) || r.PaymentStatus != Unpaid {
-		return errs.New(errs.Conflict, "Pembayaran tidak bisa dilaporkan")
-	}
-	r.PaymentStatus = Reported
-	return nil
 }
 
 // ConfirmPayment: requires penjual pesanan, pembayaran REPORTED, pesanan tidak CANCELLED.
 func (o *Order) ConfirmPayment(orderID, seller string) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	r, err := o.need(orderID)
-	if err != nil {
-		return err
+	return o.mutate(orderID, confirmPayment(seller))
+}
+
+func confirmPayment(seller string) func(*Row) error {
+	return func(r *Row) error {
+		if r.Seller != seller {
+			return errs.New(errs.Forbidden, "Bukan penjual pesanan ini")
+		}
+		if r.PaymentStatus != Reported || r.Status == Cancelled {
+			return errs.New(errs.Conflict, "Tidak ada pembayaran yang menunggu konfirmasi")
+		}
+		r.PaymentStatus = Confirmed
+		return nil
 	}
-	if r.Seller != seller {
-		return errs.New(errs.Forbidden, "Bukan penjual pesanan ini")
-	}
-	if r.PaymentStatus != Reported || r.Status == Cancelled {
-		return errs.New(errs.Conflict, "Tidak ada pembayaran yang menunggu konfirmasi")
-	}
-	r.PaymentStatus = Confirmed
-	return nil
 }
 
 // Cancel: requires aktor adalah pembeli atau penjual, status PENDING atau ACCEPTED.
 func (o *Order) Cancel(orderID, actor string) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	r, err := o.need(orderID)
-	if err != nil {
-		return err
+	return o.mutate(orderID, cancel(actor))
+}
+
+func cancel(actor string) func(*Row) error {
+	return func(r *Row) error {
+		if r.Buyer != actor && r.Seller != actor {
+			return errs.New(errs.Forbidden, "Bukan pihak pesanan ini")
+		}
+		if r.Status != Pending && r.Status != Accepted {
+			return errs.New(errs.Conflict, "Pesanan tidak bisa dibatalkan")
+		}
+		r.Status = Cancelled
+		return nil
 	}
-	if r.Buyer != actor && r.Seller != actor {
-		return errs.New(errs.Forbidden, "Bukan pihak pesanan ini")
-	}
-	if r.Status != Pending && r.Status != Accepted {
-		return errs.New(errs.Conflict, "Pesanan tidak bisa dibatalkan")
-	}
-	r.Status = Cancelled
-	return nil
 }
 
 // List mengembalikan pesanan milik pengguna sebagai pembeli atau penjual.
 func (o *Order) List(user string) []Row {
+	if o.db != nil {
+		return o.listDB(user)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	out := []Row{}
@@ -332,6 +369,9 @@ func (o *Order) List(user string) []Row {
 
 // Get: requires pesanan ada.
 func (o *Order) Get(orderID string) (Detail, error) {
+	if o.db != nil {
+		return o.getDB(orderID)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	r, err := o.need(orderID)
@@ -349,6 +389,9 @@ func (o *Order) Get(orderID string) (Detail, error) {
 
 // IsItemReceived: requires item pesanan ada. Benar bila pembeli itu pemilik pesanan berstatus RECEIVED.
 func (o *Order) IsItemReceived(orderItemID, buyer string) (bool, error) {
+	if o.db != nil {
+		return o.isItemReceivedDB(orderItemID, buyer)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	for _, it := range o.items {
@@ -365,6 +408,9 @@ func (o *Order) AddHandoverPoint(name, description, group string) (string, error
 	if strings.TrimSpace(name) == "" {
 		return "", errs.New(errs.Invalid, "name wajib")
 	}
+	if o.db != nil {
+		return o.addPointDB(name, description, group)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	h := &HandoverPoint{ID: id.New(), Name: name, Description: description, IsActive: true, Group: group}
@@ -374,6 +420,9 @@ func (o *Order) AddHandoverPoint(name, description, group string) (string, error
 
 // SetHandoverPointActive: requires titik temu ada.
 func (o *Order) SetHandoverPointActive(pointID string, active bool) error {
+	if o.db != nil {
+		return o.setPointActiveDB(pointID, active)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	h := o.point(pointID)
@@ -386,6 +435,9 @@ func (o *Order) SetHandoverPointActive(pointID string, active bool) error {
 
 // ListHandoverPoints mengembalikan titik temu aktif pada kelompok (komunitas) tertentu.
 func (o *Order) ListHandoverPoints(group string) []HandoverPoint {
+	if o.db != nil {
+		return o.listPointsDB(group)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	out := []HandoverPoint{}
@@ -402,34 +454,53 @@ func (o *Order) Summary(from, to time.Time) (Report, error) {
 	if from.After(to) {
 		return Report{}, errs.New(errs.Invalid, "from harus <= to")
 	}
+	if o.db != nil {
+		return o.summaryDB(from, to)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	rep := Report{}
-	sellers := map[string]bool{}
+	rows := []Row{}
 	for _, r := range o.orders {
-		if r.PlacedAt.Before(from) || r.PlacedAt.After(to) {
-			continue
+		if !r.PlacedAt.Before(from) && !r.PlacedAt.After(to) {
+			rows = append(rows, *r)
 		}
-		rep.OrderCount++
+	}
+	return report(rows), nil
+}
+
+func report(rows []Row) Report {
+	rep := Report{OrderCount: len(rows)}
+	sellers := map[string]bool{}
+	for _, r := range rows {
 		sellers[r.Seller] = true
 		if r.Status == Received {
 			rep.TotalIDR += r.TotalIDR
 		}
 	}
 	rep.ActiveSellers = len(sellers)
-	return rep, nil
+	return rep
 }
 
 // SellerSummary: pendapatan dari subtotal barang, 30 hari terakhir dari PlacedAt.
 func (o *Order) SellerSummary(seller string) SellerReport {
+	if o.db != nil {
+		return o.sellerSummaryDB(seller)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	rows := []Row{}
+	for _, r := range o.orders {
+		if r.Seller == seller {
+			rows = append(rows, *r)
+		}
+	}
+	return o.sellerReport(rows)
+}
+
+func (o *Order) sellerReport(rows []Row) SellerReport {
 	since := o.now().Add(-30 * 24 * time.Hour)
 	rep := SellerReport{}
-	for _, r := range o.orders {
-		if r.Seller != seller {
-			continue
-		}
+	for _, r := range rows {
 		switch {
 		case r.Status == Received:
 			rep.CompletedOrders++
@@ -447,6 +518,9 @@ func (o *Order) SellerSummary(seller string) SellerReport {
 
 // Anonymize (hapus akun): requires tidak ada pesanan terbuka. effects: alamat dan catatan dikosongkan.
 func (o *Order) Anonymize(user string) error {
+	if o.db != nil {
+		return o.anonymizeDB(user)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	for _, r := range o.orders {

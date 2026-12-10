@@ -3,6 +3,7 @@
 package syncs
 
 import (
+	"database/sql"
 	"time"
 
 	"belio/internal/concepts/authentication"
@@ -18,6 +19,10 @@ import (
 )
 
 type Concepts struct {
+	// DB diisi bila Order, Product, dan Cart memakai PostgreSQL yang sama, agar checkout
+	// dan pembatalan berjalan dalam satu transaksi. nil = penyimpanan memori.
+	DB *sql.DB
+
 	Auth         *authentication.Store
 	Cart         *cart.Cart
 	Community    *community.Store

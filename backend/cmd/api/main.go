@@ -15,6 +15,7 @@ import (
 	"belio/internal/api"
 	"belio/internal/concepts/authentication"
 	"belio/internal/concepts/cart"
+	"belio/internal/concepts/order"
 	"belio/internal/concepts/product"
 	"belio/internal/database"
 	"belio/internal/seed"
@@ -98,6 +99,16 @@ func main() {
 	}
 
 	concepts.Product = productStore
+
+	// Ganti Order in-memory dengan PostgreSQL; DB dipakai untuk transaksi checkout.
+	orderStore, err := order.NewWithDB(db)
+	if err != nil {
+		log.Error("gagal membuat order store", "err", err)
+		os.Exit(1)
+	}
+
+	concepts.Order = orderStore
+	concepts.DB = db
 
 	app := syncs.New(concepts)
 	if flag("SEED_DEMO") {

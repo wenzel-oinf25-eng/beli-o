@@ -83,6 +83,9 @@ func (a *App) PlaceOrder(args PlaceArgs) ([]string, error) {
 			return nil, errs.New(errs.Conflict, "Stok tidak cukup")
 		}
 	}
+	if a.C.DB != nil {
+		return a.placeOrderTx(user, args, groups)
+	}
 	placed := []string{}
 	for _, g := range groups {
 		oid, err := a.C.Order.Place(user, g.Seller, g.Lines, args.HandoverType, args.HandoverPointID, args.Address, args.Note, args.PaymentMethod, ServiceFeeIDR, FeeFor(args.HandoverType))
@@ -187,17 +190,17 @@ func (a *App) CancelOrder(session, orderID string) error {
 	if err != nil {
 		return err
 	}
-	if err := a.C.Order.Cancel(orderID, user); err != nil {
+	if a.C.DB != nil {
+		err = a.cancelOrderTx(orderID, user)
+	} else {
+		err = a.cancelOrderMemory(orderID, user)
+	}
+	if err != nil {
 		return err
 	}
 	d, err := a.C.Order.Get(orderID)
 	if err != nil {
 		return err
-	}
-	for _, it := range d.Items {
-		if err := a.C.Product.RestoreStock(it.Item, it.Quantity); err != nil {
-			return err
-		}
 	}
 	other := d.Buyer
 	if d.Buyer == user {

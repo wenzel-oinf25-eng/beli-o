@@ -280,3 +280,18 @@ func (c *Cart) deleteCartDB(buyer string) {
 		WHERE "buyerId" = $1
 	`, buyer)
 }
+
+// TakeItemTx mengeluarkan satu barang dari keranjang dalam transaksi pemanggil (checkout).
+// requires barang masih ada dengan jumlah yang sama; ini mencegah checkout ganda.
+func (c *Cart) TakeItemTx(tx *sql.Tx, buyer, item string, quantity int) error {
+	res, err := tx.Exec(`DELETE FROM "CartItem"
+		WHERE "cartId" = (SELECT "id" FROM "Cart" WHERE "buyerId" = $1)
+		  AND "itemId" = $2 AND "quantity" = $3`, buyer, item, quantity)
+	if err != nil {
+		return fmt.Errorf("ambil item keranjang: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return errs.New(errs.Conflict, "Isi keranjang berubah, muat ulang halaman")
+	}
+	return nil
+}

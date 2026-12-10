@@ -436,3 +436,29 @@ func (p *Product) restoreStockDB(productID string, quantity int) error {
 	}
 	return nil
 }
+
+// ReserveStockTx mengurangi stok dalam transaksi pemanggil (checkout).
+// requires produk ACTIVE dan stok cukup.
+func (p *Product) ReserveStockTx(tx *sql.Tx, productID string, quantity int) error {
+	res, err := tx.Exec(`UPDATE "Product" SET "stock" = "stock" - $2
+		WHERE "id" = $1 AND "status" = 'ACTIVE' AND "stock" >= $2`, productID, quantity)
+	if err != nil {
+		return fmt.Errorf("kurangi stok: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return errs.New(errs.Conflict, "Stok tidak cukup")
+	}
+	return nil
+}
+
+// RestoreStockTx mengembalikan stok dalam transaksi pemanggil (pembatalan).
+func (p *Product) RestoreStockTx(tx *sql.Tx, productID string, quantity int) error {
+	res, err := tx.Exec(`UPDATE "Product" SET "stock" = "stock" + $2 WHERE "id" = $1`, productID, quantity)
+	if err != nil {
+		return fmt.Errorf("pulihkan stok: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return errs.New(errs.NotFound, "Produk tidak ada")
+	}
+	return nil
+}
