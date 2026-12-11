@@ -1,0 +1,51 @@
+name: Backend (Go)
+
+on:
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: belio_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Tes integrasi PostgreSQL (syncs/postgres_integration_test.go) menerapkan migrasi sendiri dan
+      # menghapus skema public, jadi nama basis data wajib memuat "test".
+      DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/belio_test?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.11"
+
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+          working-directory: backend
+
+      - run: go vet ./...
+
+      - run: go test -race -coverpkg=./internal/concepts/...,./internal/syncs/...,./internal/api/... -coverprofile=cover.out ./internal/api/... ./internal/concepts/... ./internal/syncs/...
+
+      # -coverpkg: kode PostgreSQL concept dijalankan lewat tes syncs/api, jadi cakupannya dihitung lintas paket.
+      - name: Ambang cakupan (M6 = 80%)
+        run: |
+          total=$(go tool cover -func=cover.out | tail -1 | awk '{print $3}' | tr -d '%')
+          echo "Cakupan total: ${total}%"
+          awk -v t="$total" 'BEGIN{ if (t+0 < 80) { print "Cakupan di bawah 80%"; exit 1 } }'
+
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./...
