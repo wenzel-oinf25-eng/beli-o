@@ -12,7 +12,7 @@ interface Delegate {
   deleteMany(args: { where: object }): Promise<unknown>;
 }
 /** Klien biasa atau klien di dalam `$transaction`. */
-export type Db = Pick<PrismaClient, "user" | "session" | "verificationToken" | "product" | "category" | "productCategory" | "cart" | "cartItem" | "order" | "notification" | "orderItem" | "handoverPoint" | "review" | "promotion" | "promotionSetting" | "preference" | "sellerVerification" | "community" | "communityDomain" | "membership">;
+export type Db = Pick<PrismaClient, "user" | "session" | "verificationToken" | "product" | "category" | "productCategory" | "cart" | "cartItem" | "order" | "notification" | "chatMessage" | "paymentChannel" | "orderItem" | "handoverPoint" | "review" | "promotion" | "promotionSetting" | "preference" | "sellerVerification" | "community" | "communityDomain" | "membership">;
 
 const n = <T>(v: T | null | undefined): T | undefined => v ?? undefined;
 const drop = (o: Rec): Rec => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -92,12 +92,12 @@ export function prismaStores(db: Db): Stores {
         (r) => ({
           id: r.id as string, buyer: r.buyerId as string, seller: r.sellerId as string, status: r.status as "PENDING", handoverType: r.handoverType as "ADDRESS",
           handoverPoint: n(r.handoverPointId as string | null), address: (r.address as string | null) ?? "", note: (r.note as string | null) ?? "",
-          paymentMethod: r.paymentMethod as "COD", paymentStatus: r.paymentStatus as "UNPAID", subtotalIdr: r.subtotalIdr as number, serviceFeeIdr: r.serviceFeeIdr as number,
+          paymentMethod: r.paymentMethod as "COD", paymentProvider: (r.paymentProvider as string | null) ?? "", paymentStatus: r.paymentStatus as "UNPAID", subtotalIdr: r.subtotalIdr as number, serviceFeeIdr: r.serviceFeeIdr as number,
           deliveryFeeIdr: r.deliveryFeeIdr as number, totalIdr: r.totalIdr as number, placedAt: r.placedAt as Date,
         }),
         (p) => ({
           id: p.id, buyerId: p.buyer, sellerId: p.seller, status: p.status, handoverType: p.handoverType, handoverPointId: p.handoverPoint,
-          address: p.address, note: p.note, paymentMethod: p.paymentMethod, paymentStatus: p.paymentStatus, subtotalIdr: p.subtotalIdr, serviceFeeIdr: p.serviceFeeIdr,
+          address: p.address, note: p.note, paymentMethod: p.paymentMethod, paymentProvider: p.paymentProvider === "" ? null : p.paymentProvider, paymentStatus: p.paymentStatus, subtotalIdr: p.subtotalIdr, serviceFeeIdr: p.serviceFeeIdr,
           deliveryFeeIdr: p.deliveryFeeIdr, totalIdr: p.totalIdr, placedAt: p.placedAt,
         })),
       items: table(D(db.orderItem), "id",
@@ -111,6 +111,16 @@ export function prismaStores(db: Db): Stores {
       table: table(D(db.notification), "id",
         (r) => ({ id: r.id as string, user: r.userId as string, kind: r.kind as "ORDER_PLACED", orderId: n(r.orderId as string | null), readAt: (r.readAt as Date | null) ?? null, createdAt: r.createdAt as Date }),
         (p) => ({ id: p.id, userId: p.user, kind: p.kind, orderId: p.orderId, readAt: p.readAt, createdAt: p.createdAt })),
+    },
+    paymentChannel: {
+      table: table(D(db.paymentChannel), "id",
+        (r) => ({ id: r.id as string, seller: r.sellerId as string, method: r.method as string, provider: r.provider as string, accountName: (r.accountName as string | null) ?? "", accountNo: (r.accountNo as string | null) ?? "" }),
+        (q) => ({ id: q.id, sellerId: q.seller, method: q.method, provider: q.provider, accountName: q.accountName, accountNo: q.accountNo })),
+    },
+    chat: {
+      table: table(D(db.chatMessage), "id",
+        (r) => ({ id: r.id as string, buyer: r.buyerId as string, seller: r.sellerId as string, sender: r.senderId as string, body: r.body as string, readAt: (r.readAt as Date | null) ?? null, createdAt: r.createdAt as Date }),
+        (p) => ({ id: p.id, buyerId: p.buyer, sellerId: p.seller, senderId: p.sender, body: p.body, readAt: p.readAt, createdAt: p.createdAt })),
     },
     review: {
       table: table(D(db.review), "id",

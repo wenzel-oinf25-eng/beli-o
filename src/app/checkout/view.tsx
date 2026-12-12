@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Field, Skeleton, useToast } from "@/components/ui";
 import { api, ApiError, idr, useApi } from "@/lib/client-api";
 import { useT } from "@/lib/i18n";
+import { CATALOG, METHOD_LABEL } from "@/lib/payment-catalog";
 
 interface Point { id: string; name: string; description: string }
 interface Quote { seller: string; subtotalIdr: number; serviceFeeIdr: number; deliveryFeeIdr: number; totalIdr: number }
@@ -15,7 +16,11 @@ export function CheckoutView() {
   const [pointId, setPointId] = useState("");
   const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
-  const [pay, setPay] = useState<"COD" | "TRANSFER_SIM" | "QRIS_SIM">("COD");
+  const options = useApi<Record<string, string[]>>("/api/payment-options");
+  const [pay, setPay] = useState<"COD" | "TRANSFER_SIM" | "QRIS_SIM" | "PAYLATER_SIM">("COD");
+  const [provider, setProvider] = useState("");
+  // Bila daftar dari server gagal dimuat, tampilkan semua penyedia bawaan (server tetap memvalidasi saat pesanan dibuat).
+  const opts: Record<string, string[]> = options.data ?? CATALOG;
   const [quote, setQuote] = useState<Quote[] | null>(null);
   const [quoteErr, setQuoteErr] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -31,9 +36,10 @@ export function CheckoutView() {
 
   async function place() {
     if (mode === "ADDRESS" && !address.trim()) return setAddrErr(t("Alamat wajib diisi untuk pengantaran."));
+    if (mode === "ADDRESS" && pay !== "COD" && !provider) return toast.show(t("Pilih bank, dompet, atau penyedia pembayaran."), true);
     setAddrErr(undefined); setBusy(true);
     try {
-      const r = await api<{ orderIds: string[] }>("/api/orders", { method: "POST", body: { handoverType: mode, handoverPointId: mode === "MEETING_POINT" ? pointId : undefined, address: mode === "ADDRESS" ? address : undefined, note, paymentMethod: pay } });
+      const r = await api<{ orderIds: string[] }>("/api/orders", { method: "POST", body: { handoverType: mode, handoverPointId: mode === "MEETING_POINT" ? pointId : undefined, address: mode === "ADDRESS" ? address : undefined, note, paymentMethod: mode === "MEETING_POINT" ? "COD" : pay, paymentProvider: mode === "MEETING_POINT" || pay === "COD" ? undefined : provider } });
       setDone(r.orderIds);
     } catch (e) { toast.show(e instanceof ApiError ? (e.status === 409 ? `${t("Tidak bisa membuat pesanan:")} ${t(e.message)}` : t(e.message)) : t("Gagal membuat pesanan"), true); }
     finally { setBusy(false); }
@@ -46,12 +52,13 @@ export function CheckoutView() {
         <div className="card narrow" role="status">
           <h1>{t("Pesanan dibuat")}</h1>
           <p>{t("{n} pesanan dikirim ke penjual. Anda tidak ditagih sebelum pesanan dikonfirmasi.", { n: done.length })}</p>
-          {pay !== "COD" && <p>{t("Selesaikan pembayaran simulasi di halaman Pesanan saya, lalu tekan Saya sudah bayar.")}</p>}
+          {mode === "ADDRESS" && pay !== "COD" && <p>{t("Selesaikan pembayaran simulasi di halaman Pesanan saya, lalu tekan Saya sudah bayar.")}</p>}
           <Link className="btn" href="/orders">{t("Lihat pesanan saya")}</Link>
         </div>
       </>
     );
   }
+  const hasPoints = (points.data?.length ?? 0) > 0;
   const total = quote?.reduce((s, q) => s + q.totalIdr, 0) ?? 0;
   const sum = (k: "subtotalIdr" | "serviceFeeIdr" | "deliveryFeeIdr") => quote?.reduce((s, q) => s + q[k], 0) ?? 0;
   return (
@@ -61,18 +68,19 @@ export function CheckoutView() {
       <div className="two">
         <div>
           <section className="card" aria-labelledby="h-ho">
-            <h2 id="h-ho">{t("Titik temu komunitas atau alamat")}</h2>
+            <h2 id="h-ho">{t(hasPoints ? "Titik pengambilan" : "Alamat pengiriman")}</h2>
             {points.loading ? <Skeleton rows={2} h={40} /> : (
               <fieldset>
                 <legend className="sr-only">{t("Cara serah terima")}</legend>
+                {hasPoints && <p className="hint" style={{ marginTop: 0 }}>{t("Anda tergabung di komunitas kampus, ambil barang di salah satu titik berikut (bayar tunai).")}</p>}
                 {points.data?.map((p) => (
                   <div className="choice" key={p.id}>
-                    <input id={`p-${p.id}`} type="radio" name="ho" checked={mode === "MEETING_POINT" && pointId === p.id} onChange={() => { setMode("MEETING_POINT"); setPointId(p.id); }} />
-                    <label htmlFor={`p-${p.id}`}>{t("Titik temu COD:")} {p.name}{p.description ? <span className="muted"> ({p.description})</span> : null}</label>
+                    <input id={`p-${p.id}`} type="radio" name="ho" checked={mode === "MEETING_POINT" && pointId === p.id} onChange={() => { setMode("MEETING_POINT"); setPointId(p.id); setPay("COD"); }} />
+                    <label htmlFor={`p-${p.id}`}>{p.name}{p.description ? <span className="muted"> ({p.description})</span> : null}</label>
                   </div>
                 ))}
-                {points.data?.length === 0 && <p className="hint">{t("Belum ada titik temu untuk komunitas Anda, pilih kirim ke alamat.")}</p>}
-                <div className="choice"><input id="p-addr" type="radio" name="ho" checked={mode === "ADDRESS"} onChange={() => setMode("ADDRESS")} /><label htmlFor="p-addr">{t("Kirim ke alamat")}</label></div>
+                {hasPoints && <div className="choice"><input id="p-addr" type="radio" name="ho" checked={mode === "ADDRESS"} onChange={() => setMode("ADDRESS")} /><label htmlFor="p-addr">{t("Kirim ke alamat")}</label></div>}
+                {!hasPoints && <p className="hint">{t("Anda belum tergabung di komunitas kampus, barang dikirim ke alamat yang Anda tulis.")}</p>}
               </fieldset>
             )}
             {mode === "ADDRESS" && <Field id="addr" label={t("Alamat pengantaran")} error={addrErr}><textarea id="addr" value={address} onChange={(e) => setAddress(e.target.value)} aria-describedby={addrErr ? "addr-err" : undefined} aria-invalid={addrErr ? true : undefined} /></Field>}
@@ -80,13 +88,26 @@ export function CheckoutView() {
           </section>
           <section className="card" aria-labelledby="h-pay">
             <h2 id="h-pay">{t("Metode pembayaran")}</h2>
-            <fieldset>
-              <legend className="sr-only">{t("Metode pembayaran")}</legend>
-              <div className="choice"><input id="pay-cod" type="radio" name="pay" checked={pay === "COD"} onChange={() => setPay("COD")} /><label htmlFor="pay-cod">{t("Bayar di tempat (COD)")}</label></div>
-              <div className="choice"><input id="pay-qr" type="radio" name="pay" checked={pay === "QRIS_SIM"} onChange={() => setPay("QRIS_SIM")} /><label htmlFor="pay-qr">{t("QRIS (simulasi)")}</label></div>
-              <div className="choice"><input id="pay-tr" type="radio" name="pay" checked={pay === "TRANSFER_SIM"} onChange={() => setPay("TRANSFER_SIM")} /><label htmlFor="pay-tr">{t("Transfer (simulasi)")}</label></div>
-            </fieldset>
-            {pay !== "COD" && <p className="hint">{t("Kode QR atau rekening demo muncul di halaman Pesanan saya setelah pesanan dibuat.")}</p>}
+            {mode === "MEETING_POINT" ? (
+              <p style={{ margin: 0 }}><strong>{t("Tunai (bayar di tempat)")}</strong><br /><span className="hint">{t("Pengambilan di titik pengambilan dibayar tunai saat serah terima. Transfer, QRIS, dan paylater tersedia untuk pengiriman ke alamat.")}</span></p>
+            ) : (
+              <fieldset>
+                <legend className="sr-only">{t("Metode pembayaran")}</legend>
+                {(["COD", "TRANSFER_SIM", "QRIS_SIM", "PAYLATER_SIM"] as const).filter((m) => m === "COD" || (opts[m]?.length ?? 0) > 0).map((m) => (
+                  <div key={m}>
+                    <div className="choice"><input id={`pay-${m}`} type="radio" name="pay" checked={pay === m} onChange={() => { setPay(m); setProvider(opts[m]?.[0] ?? ""); }} /><label htmlFor={`pay-${m}`}>{t(METHOD_LABEL[m])}</label></div>
+                    {pay === m && m !== "COD" && (
+                      <div className="provider-row" role="radiogroup" aria-label={t(METHOD_LABEL[m])}>
+                        {opts[m]?.map((p) => (
+                          <label key={p} className={provider === p ? "prov on" : "prov"}><input type="radio" name={`prov-${m}`} checked={provider === p} onChange={() => setProvider(p)} />{p}</label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </fieldset>
+            )}
+            {mode === "ADDRESS" && pay !== "COD" && <p className="hint">{t("Petunjuk pembayaran muncul di halaman Pesanan saya setelah pesanan dibuat. Hanya penyedia yang diterima semua penjual di keranjang yang tampil.")}</p>}
           </section>
         </div>
         <aside className="card" aria-labelledby="h-sum">

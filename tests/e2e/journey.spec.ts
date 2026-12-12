@@ -39,7 +39,7 @@ test("perjalanan pembeli: tambah ke keranjang, checkout titik temu, lihat pesana
   await expect(page.getByRole("status")).toContainText("Ditambahkan");
   await page.goto("/cart");
   await page.getByRole("link", { name: "Lanjut ke checkout" }).click();
-  await expect(page.getByText("Titik temu COD: Gerbang utama kampus")).toBeVisible();
+  await expect(page.getByLabel(/Gerbang utama kampus/)).toBeVisible();
   await expect(page.getByText("Total bayar")).toBeVisible();
   await noA11yViolations(page);
   await page.getByRole("button", { name: "Buat pesanan" }).click();

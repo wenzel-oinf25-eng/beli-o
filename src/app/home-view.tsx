@@ -5,6 +5,49 @@ import { HeroCarousel } from "@/components/hero-carousel";
 import { useApi } from "@/lib/client-api";
 import { useT } from "@/lib/i18n";
 
+interface Comm { id: string; name: string; location: string }
+interface Pt { id: string; name: string; description: string; group?: string }
+
+/** Komunitas/afiliasi yang diikuti pembeli beserta titik temunya. */
+function Communities({ role }: { role: "BUYER" | null }) {
+  const t = useT();
+  const comm = useApi<Comm[]>(role === "BUYER" ? "/api/communities/me" : null);
+  const pts = useApi<Pt[]>(role === "BUYER" ? "/api/handover-points" : null);
+  if (role !== "BUYER") return (
+    <section className="comm-empty" aria-label={t("Komunitas saya")}>
+      <strong>{t("Komunitas kampus")}</strong>
+      <p style={{ margin: "4px 0 8px" }}>{t("Masuk dengan email kampus (nama@kampus.ac.id) agar otomatis tergabung di komunitas kampus Anda.")}</p>
+      <Link className="btn small" href="/login">{t("Masuk")}</Link>
+    </section>
+  );
+  const list = comm.data ?? [];
+  if (comm.data && list.length === 0) return (
+    <section className="comm-empty" aria-label={t("Komunitas saya")}>
+      <strong>{t("Anda belum mengikuti komunitas")}</strong>
+      <p style={{ margin: "4px 0 8px" }}>{t("Daftar dengan email kampus (nama@kampus.ac.id) untuk bergabung otomatis, atau cari komunitas di pengaturan.")}</p>
+      <Link className="btn small secondary" href="/settings">{t("Buka pengaturan")}</Link>
+    </section>
+  );
+  return (
+    <section aria-label={t("Komunitas saya")}>
+      <div className="row between"><h2 style={{ margin: 0 }}>{t("Komunitas yang saya ikuti")}</h2><Link href="/settings" className="muted">{t("Kelola")}</Link></div>
+      <div className="comm-strip">
+        {list.map((c) => {
+          const mine = (pts.data ?? []).filter((x) => x.group === c.id);
+          return (
+            <article key={c.id} className="comm-card">
+              <div className="cc-top"><span className="cc-av" aria-hidden="true">{c.name.trim().slice(0, 1).toUpperCase()}</span><div><strong>{c.name}</strong><span className="cc-loc">📍 {c.location}</span></div></div>
+              <p className="cc-label">{t("Titik temu")}</p>
+              {mine.length > 0 ? <ul className="cc-pts" aria-label={t("Titik temu")}>{mine.map((x) => <li key={x.id} title={x.description}>{x.name}</li>)}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Belum ada titik temu")}</p>}
+              <Link className="cc-link" href="/catalog">{t("Lihat barang komunitas")} →</Link>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function HomeView({ role, denied }: { role: "BUYER" | null; denied: boolean }) {
   const t = useT();
   const latest = useApi<{ items: ProductView[] }>("/api/products?pageSize=24");
@@ -16,12 +59,7 @@ export function HomeView({ role, denied }: { role: "BUYER" | null; denied: boole
       {denied && <div className="banner bad" role="alert">{t("Halaman itu tidak tersedia untuk peran Anda.")}</div>}
       <HeroCarousel latest={latest.data?.items ?? []} promoted={(latest.data?.items ?? []).filter((p) => p.promoted).slice(0, 4)} />
 
-      <ul className="perks" aria-label={t("Keunggulan Beli-O")}>
-        <li><strong>{t("Titik temu kampus")}</strong><span>{t("Serah terima aman di lokasi kampus")}</span></li>
-        <li><strong>{t("Penjual terverifikasi")}</strong><span>{t("Diperiksa admin sebelum dapat badge")}</span></li>
-        <li><strong>{t("Bayar fleksibel")}</strong><span>{t("COD, transfer, atau QRIS")}</span></li>
-        <li><strong>{t("Ulasan pembeli")}</strong><span>{t("Rating produk dan toko yang jujur")}</span></li>
-      </ul>
+      <Communities role={role} />
 
       {cats.data && cats.data.length > 0 && (
         <nav className="chips" aria-label={t("Kategori")}>

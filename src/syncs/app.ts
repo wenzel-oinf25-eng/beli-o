@@ -1,6 +1,8 @@
 import { createAuthentication } from "@/concepts/authentication";
 import { createCart } from "@/concepts/cart";
 import { createCommunity } from "@/concepts/community";
+import { createChat } from "@/concepts/chat";
+import { createPaymentChannel } from "@/concepts/paymentchannel";
 import { createNotification } from "@/concepts/notification";
 import { createOrder } from "@/concepts/order";
 import { createPreference } from "@/concepts/preference";
@@ -16,6 +18,8 @@ import { createRequests } from "./requests";
 export interface Concepts {
   authentication: ReturnType<typeof createAuthentication>;
   cart: ReturnType<typeof createCart>;
+  chat: ReturnType<typeof createChat>;
+  paymentChannel: ReturnType<typeof createPaymentChannel>;
   community: ReturnType<typeof createCommunity>;
   notification: ReturnType<typeof createNotification>;
   order: ReturnType<typeof createOrder>;
@@ -30,6 +34,8 @@ export interface Concepts {
 export interface Stores {
   authentication?: Parameters<typeof createAuthentication>[0];
   cart?: Parameters<typeof createCart>[0];
+  chat?: Parameters<typeof createChat>[0];
+  paymentChannel?: Parameters<typeof createPaymentChannel>[0];
   community?: Parameters<typeof createCommunity>[0];
   notification?: Parameters<typeof createNotification>[0];
   order?: Parameters<typeof createOrder>[0];
@@ -48,6 +54,8 @@ export function createApp(opts: { now?: Clock; stores?: Stores } = {}) {
   const concepts: Concepts = {
     authentication: wrap("Authentication", createAuthentication(o("authentication"))),
     cart: wrap("Cart", createCart(o("cart"))),
+    chat: wrap("Chat", createChat(o("chat"))),
+    paymentChannel: wrap("PaymentChannel", createPaymentChannel(o("paymentChannel"))),
     community: wrap("Community", createCommunity(o("community"))),
     notification: wrap("Notification", createNotification(o("notification"))),
     order: wrap("Order", createOrder(o("order"))),

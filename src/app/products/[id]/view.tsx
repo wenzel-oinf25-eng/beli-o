@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Async, CampusTag, EmptyState, Skeleton, useToast } from "@/components/ui";
@@ -7,7 +8,7 @@ import { RatingSummary, ReviewCard } from "@/components/reviews";
 import { api, ApiError, idr, useApi } from "@/lib/client-api";
 import { useT } from "@/lib/i18n";
 
-interface P { id: string; title: string; description: string; priceIdr: number; stock: number; imageUrl?: string; status: string; campus?: { name: string; location: string } | null }
+interface P { seller?: string; id: string; title: string; description: string; priceIdr: number; stock: number; imageUrl?: string; status: string; campus?: { name: string; location: string } | null }
 interface Review { id: string; rating: number; comment: string; reply?: string; createdAt: string }
 
 export function ProductView({ id, role }: { id: string; role: "BUYER" | "SELLER" | "ADMIN" | null }) {
@@ -41,6 +42,7 @@ export function ProductView({ id, role }: { id: string; role: "BUYER" | "SELLER"
                     <input id="qty" type="number" min={1} max={Math.max(1, d.stock)} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} />
                   </div>
                   <button className="btn" style={{ alignSelf: "flex-end" }} disabled={d.stock <= 0} onClick={add}>{t("Tambah ke keranjang")}</button>
+                  {d.seller && role === "BUYER" && <Link className="btn secondary" style={{ alignSelf: "flex-end" }} href={`/chat?to=${d.seller}`}>{t("Chat penjual")}</Link>}
                 </div>
               )}
               {!role && <p className="hint" style={{ marginTop: 12 }}>{t("Anda akan diminta masuk terlebih dahulu.")}</p>}

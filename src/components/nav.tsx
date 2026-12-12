@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
 import { orderBadge, useNotifs } from "@/lib/notif-store";
 import { useT } from "@/lib/i18n";
+import { useChatUnread, useTodoCount } from "@/lib/badges";
 import { Icon } from "./icons";
 import { NotifBell } from "./notif-bell";
 import { LangSwitch, ThemeToggle } from "./prefs";
@@ -13,10 +14,10 @@ import { type MenuUser, UserMenu } from "./user-menu";
 type Role = "BUYER" | "SELLER" | "ADMIN";
 type L = { href: string; label: string; icon: string };
 const LINKS: Record<Role | "VISITOR", L[]> = {
-  VISITOR: [{ href: "/", label: "Beranda", icon: "home" }, { href: "/catalog", label: "Katalog", icon: "grid" }],
-  BUYER: [{ href: "/", label: "Beranda", icon: "home" }, { href: "/catalog", label: "Katalog", icon: "grid" }, { href: "/orders", label: "Pesanan", icon: "receipt" }],
-  SELLER: [{ href: "/seller", label: "Dashboard", icon: "chart" }, { href: "/seller/products/new", label: "Tambah produk", icon: "plus" }, { href: "/seller/promotions", label: "Promosi", icon: "tag" }],
-  ADMIN: [{ href: "/admin", label: "Dashboard", icon: "chart" }],
+  VISITOR: [{ href: "/", label: "Beranda", icon: "home" }, { href: "/catalog", label: "Katalog", icon: "grid" }, { href: "/about", label: "Tentang", icon: "info" }],
+  BUYER: [{ href: "/", label: "Beranda", icon: "home" }, { href: "/catalog", label: "Katalog", icon: "grid" }, { href: "/orders", label: "Pesanan", icon: "receipt" }, { href: "/chat", label: "Chat", icon: "chat" }, { href: "/about", label: "Tentang", icon: "info" }],
+  SELLER: [{ href: "/seller", label: "Dashboard", icon: "chart" }, { href: "/seller/products/new", label: "Tambah produk", icon: "plus" }, { href: "/seller/promotions", label: "Promosi", icon: "tag" }, { href: "/chat", label: "Chat", icon: "chat" }, { href: "/about", label: "Tentang", icon: "info" }],
+  ADMIN: [{ href: "/admin", label: "Dashboard", icon: "chart" }, { href: "/about", label: "Tentang", icon: "info" }],
 };
 const EXACT = ["/", "/admin", "/seller"];
 
@@ -25,7 +26,9 @@ export function Nav({ user, theme }: { user: MenuUser | null; theme: "light" | "
   const path = usePathname();
   const role = user?.role ?? null;
   const [count, setCount] = useState(0);
-  const badge = orderBadge(role, useNotifs().items);
+  const todo = useTodoCount(role, path);
+  const chatUnread = useChatUnread(role, path);
+  const badge = Math.max(orderBadge(role, useNotifs().items), todo);
   useEffect(() => {
     if (role !== "BUYER") return;
     api<{ items: unknown[] }>("/api/cart").then((c) => setCount(c.items.length), () => setCount(0));
@@ -34,9 +37,12 @@ export function Nav({ user, theme }: { user: MenuUser | null; theme: "light" | "
   return (
     <nav className="nav" aria-label={t("Menu utama")}>
       <div className="nav-links">
-      {LINKS[role ?? "VISITOR"].map((l) => (
-        <Link key={l.href} href={l.href} className="nav-link" aria-current={current(l.href) ? "page" : undefined}><Icon name={l.icon} size={20} /><span>{t(l.label)}</span>{badge > 0 && (role === "BUYER" ? l.href === "/orders" : l.href === "/seller") && <><span className="count" aria-hidden="true">{badge > 9 ? "9+" : badge}</span><span className="sr-only">, {t("{n} baru", { n: badge })}</span></>}</Link>
-      ))}
+      {LINKS[role ?? "VISITOR"].map((l) => {
+        const n = l.href === "/chat" ? chatUnread : (role === "BUYER" ? l.href === "/orders" : l.href === "/seller") ? badge : 0;
+        return (
+          <Link key={l.href} href={l.href} className="nav-link" aria-current={current(l.href) ? "page" : undefined}><Icon name={l.icon} size={20} /><span>{t(l.label)}</span>{n > 0 && <><span className="count" aria-hidden="true">{n > 9 ? "9+" : n}</span><span className="sr-only">, {t("{n} baru", { n })}</span></>}</Link>
+        );
+      })}
       </div>
       <div className="nav-tools">
       <LangSwitch /><ThemeToggle initial={theme} />

@@ -1,14 +1,15 @@
 import { requires } from "@/lib/errors";
+import { validProvider } from "@/lib/payment-catalog";
 import { type Clock, MemoryTable, newId, systemClock, type Table } from "@/lib/table";
 
 export type OrderStatus = "PENDING" | "ACCEPTED" | "READY" | "RECEIVED" | "CANCELLED";
-export type PaymentMethod = "COD" | "TRANSFER_SIM" | "QRIS_SIM";
+export type PaymentMethod = "COD" | "TRANSFER_SIM" | "QRIS_SIM" | "PAYLATER_SIM";
 /** UNPAID: belum dibayar; REPORTED: pembeli melapor sudah bayar; CONFIRMED: penjual mengonfirmasi (COD otomatis saat diterima). */
 export type PaymentStatus = "UNPAID" | "REPORTED" | "CONFIRMED";
 export type HandoverType = "MEETING_POINT" | "ADDRESS";
 export interface OrderRow {
   id: string; buyer: string; seller: string; status: OrderStatus; handoverType: HandoverType; handoverPoint?: string;
-  address: string; note: string; paymentMethod: PaymentMethod; paymentStatus: PaymentStatus;
+  address: string; note: string; paymentMethod: PaymentMethod; paymentProvider: string; paymentStatus: PaymentStatus;
   subtotalIdr: number; serviceFeeIdr: number; deliveryFeeIdr: number; totalIdr: number; placedAt: Date;
 }
 export interface OrderItemRow { id: string; order: string; item: string; titleSnapshot: string; unitPriceIdr: number; quantity: number }
@@ -32,10 +33,11 @@ export function createOrder(opts: { orders?: Table<OrderRow>; items?: Table<Orde
   const OPEN: OrderStatus[] = ["PENDING", "ACCEPTED", "READY"];
   return {
     async quote(items: Line[], serviceFee: number, deliveryFee: number) { return totals(items, serviceFee, deliveryFee); },
-    async place(buyer: string, seller: string, items: Line[], handoverType: string, handoverPointId: string | undefined, address: string, note: string, paymentMethod: string, serviceFee: number, deliveryFee: number) {
+    async place(buyer: string, seller: string, items: Line[], handoverType: string, handoverPointId: string | undefined, address: string, note: string, paymentMethod: string, serviceFee: number, deliveryFee: number, paymentProvider = "") {
       const t = totals(items, serviceFee, deliveryFee);
       requires(buyer !== seller, "INVALID", "Pembeli tidak boleh sama dengan penjual");
-      requires(paymentMethod === "COD" || paymentMethod === "TRANSFER_SIM" || paymentMethod === "QRIS_SIM", "INVALID", "paymentMethod tidak valid");
+      requires(paymentMethod === "COD" || validProvider(paymentMethod, paymentProvider), "INVALID", "Metode atau penyedia pembayaran tidak valid");
+      requires(handoverType !== "MEETING_POINT" || paymentMethod === "COD", "INVALID", "Pengambilan di titik temu hanya bisa dibayar tunai");
       requires(handoverType === "MEETING_POINT" || handoverType === "ADDRESS", "INVALID", "handoverType tidak valid");
       if (handoverType === "MEETING_POINT") {
         const h = handoverPointId ? await hs.get(handoverPointId) : undefined;
@@ -45,7 +47,7 @@ export function createOrder(opts: { orders?: Table<OrderRow>; items?: Table<Orde
       }
       const order = await os.insert({
         id: newId(), buyer, seller, status: "PENDING", handoverType, handoverPoint: handoverType === "MEETING_POINT" ? handoverPointId : undefined,
-        address, note, paymentMethod, paymentStatus: "UNPAID", ...t, placedAt: now(),
+        address, note, paymentMethod: paymentMethod as PaymentMethod, paymentProvider: paymentMethod === "COD" ? "" : paymentProvider, paymentStatus: "UNPAID", ...t, placedAt: now(),
       });
       for (const l of items) await is.insert({ id: newId(), order: order.id, ...l });
       return order.id;

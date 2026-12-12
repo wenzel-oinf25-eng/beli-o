@@ -5,20 +5,13 @@ import { SafeImage } from "@/components/safe-image";
 import { Stars } from "@/components/stars";
 import { api, ApiError } from "@/lib/client-api";
 import { useT } from "@/lib/i18n";
+import { uploadImage } from "@/lib/upload-client";
 import { encodeEvidence, type VerificationForm } from "@/lib/verification-form";
 
 type Draft = Omit<VerificationForm, "rating">;
 const EMPTY: Draft = { shopName: "", ownerName: "", nik: "", ktpUrl: "", shopPhotoUrl: "", whatsapp: "", category: "", shopDesc: "", reason: "" };
 
-async function uploadImage(file: File): Promise<string> {
-  const fd = new FormData(); fd.append("file", file);
-  const res = await fetch("/api/uploads", { method: "POST", body: fd });
-  const j = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-  if (!res.ok || !j.url) throw new Error(j.error ?? "Gagal mengunggah gambar");
-  return j.url;
-}
-
-function ImageField({ id, label, hint, value, error, onChange }: { id: string; label: string; hint: string; value: string; error?: string; onChange: (url: string) => void }) {
+function ImageField({ id, label, hint, value, error, onChange, purpose = "public" }: { purpose?: "public" | "private"; id: string; label: string; hint: string; value: string; error?: string; onChange: (url: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
@@ -26,7 +19,7 @@ function ImageField({ id, label, hint, value, error, onChange }: { id: string; l
     const file = e.target.files?.[0];
     if (!file) return;
     setErr(undefined); setBusy(true);
-    try { onChange(await uploadImage(file)); }
+    try { onChange(await uploadImage(file, purpose)); }
     catch (x) { setErr(t(x instanceof Error ? x.message : "Gagal mengunggah gambar")); }
     finally { setBusy(false); e.target.value = ""; }
   }
@@ -110,7 +103,7 @@ export function VerificationRequestForm({ rating, onDone, onCancel }: { rating: 
             <Field id="vf-nik" label={t("NIK")} error={errors.nik}><input id="vf-nik" inputMode="numeric" autoComplete="off" maxLength={16} value={f.nik} onChange={(e) => set("nik", e.target.value.replace(/\D/g, ""))} {...describe("vf-nik", errors.nik)} /></Field>
           </div>
         </div>
-        <ImageField id="vf-ktp" label={t("Foto KTP")} hint={t("JPG, PNG, atau WebP, maksimal 4 MB. Pastikan tulisan terbaca jelas.")} value={f.ktpUrl} error={errors.ktpUrl} onChange={(u) => set("ktpUrl", u)} />
+        <ImageField id="vf-ktp" label={t("Foto KTP")} hint={t("JPG, PNG, atau WebP, maksimal 4 MB. Pastikan tulisan terbaca jelas.")} value={f.ktpUrl} error={errors.ktpUrl} purpose="private" onChange={(u) => set("ktpUrl", u)} />
       </fieldset>
 
       <fieldset>

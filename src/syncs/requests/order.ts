@@ -1,4 +1,5 @@
 import { requires } from "@/lib/errors";
+import { CATALOG } from "@/lib/payment-catalog";
 import type { Concepts } from "../app";
 import { feeFor, type HandoverType, SERVICE_FEE_IDR } from "../constants";
 import type { Helpers } from "./helpers";
@@ -20,16 +21,28 @@ export function orderRequests(c: Concepts, h: Helpers) {
       return out;
     },
     /** S10 (S11 dan S12 berjalan sebagai cascade). */
-    async placeOrder(a: { session: string; handoverType: HandoverType; handoverPointId?: string; address?: string; note?: string; paymentMethod: string }) {
+    async placeOrder(a: { session: string; handoverType: HandoverType; handoverPointId?: string; address?: string; note?: string; paymentMethod: string; paymentProvider?: string }) {
       const user = await userOf(a.session);
       const { lines, groups } = await cartGroups(user);
       const stock = new Map((await c.product.getMany(lines.map((l) => l.item))).map((p) => [p.id, p.stock]));
       requires(lines.every((l) => (stock.get(l.item) ?? 0) >= l.quantity), "CONFLICT", "Stok tidak cukup");
       const ids: string[] = [];
+      if (a.paymentMethod !== "COD") for (const g of groups) requires(await c.paymentChannel.supports(g.seller, a.paymentMethod, a.paymentProvider ?? ""), "CONFLICT", "Penjual tidak menerima metode pembayaran ini");
       for (const g of groups) {
-        ids.push(await c.order.place(user, g.seller, g.lines, a.handoverType, a.handoverPointId, a.address ?? "", a.note ?? "", a.paymentMethod, SERVICE_FEE_IDR, feeFor(a.handoverType)));
+        ids.push(await c.order.place(user, g.seller, g.lines, a.handoverType, a.handoverPointId, a.address ?? "", a.note ?? "", a.paymentMethod, SERVICE_FEE_IDR, feeFor(a.handoverType), a.paymentProvider ?? ""));
       }
       return ids;
+    },
+    /** Metode pembayaran yang diterima semua penjual di keranjang (non-tunai). */
+    async paymentOptions(session: string) {
+      const { groups } = await cartGroups(await userOf(session));
+      const out: Record<string, string[]> = {};
+      for (const [m, providers] of Object.entries(CATALOG)) {
+        const ok: string[] = [];
+        for (const p of providers) { let all = true; for (const g of groups) if (!(await c.paymentChannel.supports(g.seller, m, p))) { all = false; break; } if (all) ok.push(p); }
+        out[m] = ok;
+      }
+      return out;
     },
     /** S30: penjual melihat pendapatan dan rating produknya. */
     async sellerStats(session: string) {

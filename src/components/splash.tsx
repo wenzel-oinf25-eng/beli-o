@@ -8,10 +8,9 @@ export function Splash({ label }: { label: string }) {
     let seen = false;
     try { seen = sessionStorage.getItem("belio-splash") === "1"; sessionStorage.setItem("belio-splash", "1"); } catch { /* abaikan */ }
     if (seen) { setPhase("gone"); return; }
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const started = performance.now();
     const finish = () => {
-      const wait = Math.max(0, (calm ? 300 : 1300) - (performance.now() - started));
+      const wait = Math.max(0, 1300 - (performance.now() - started));
       setTimeout(() => { setPhase("fade"); setTimeout(() => setPhase("gone"), 450); }, wait);
     };
     if (document.readyState === "complete") finish(); else window.addEventListener("load", finish, { once: true });

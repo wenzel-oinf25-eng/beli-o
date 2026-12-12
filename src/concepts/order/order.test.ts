@@ -12,6 +12,15 @@ describe("Order", () => {
     await rej(o.quote([{ ...line, quantity: 0 }], 0, 0), "INVALID");
     await rej(o.quote([line], -1, 0), "INVALID");
   });
+  it("titik temu hanya tunai; non-tunai wajib penyedia valid", async () => {
+    const o = createOrder();
+    const hp = await o.addHandoverPoint("Gerbang", "", "g1");
+    await rej(o.place("a", "s", [line], "MEETING_POINT", hp, "", "", "QRIS_SIM", 0, 0, "DANA"), "INVALID");
+    await rej(o.place("a", "s", [line], "ADDRESS", undefined, "jl", "", "TRANSFER_SIM", 0, 0), "INVALID");
+    await rej(o.place("a", "s", [line], "ADDRESS", undefined, "jl", "", "TRANSFER_SIM", 0, 0, "DANA"), "INVALID");
+    await o.place("a", "s", [line], "ADDRESS", undefined, "jl", "", "PAYLATER_SIM", 0, 0, "Shopee PayLater");
+    await o.place("a", "s", [line], "MEETING_POINT", hp, "", "", "COD", 0, 0);
+  });
   it("place memvalidasi handover, pembayaran, dan pembeli", async () => {
     const o = createOrder();
     await rej(o.place("a", "a", [line], "ADDRESS", undefined, "jl", "", "COD", 0, 0), "INVALID");
@@ -78,7 +87,7 @@ describe("Order", () => {
 
   it("pembayaran: lapor lalu konfirmasi, hanya untuk non-COD dan pihak yang benar", async () => {
     const o = createOrder();
-    const qr = await o.place("b", "s", [line], "ADDRESS", undefined, "jl", "", "QRIS_SIM", 0, 0);
+    const qr = await o.place("b", "s", [line], "ADDRESS", undefined, "jl", "", "QRIS_SIM", 0, 0, "DANA");
     expect((await o.get(qr)).paymentStatus).toBe("UNPAID");
     await rej(o.reportPayment(qr, "x"), "FORBIDDEN");
     await rej(o.confirmPayment(qr, "s"), "CONFLICT");
@@ -92,7 +101,7 @@ describe("Order", () => {
     await rej(o.reportPayment(cod, "b"), "CONFLICT");
     await o.accept(cod, "s"); await o.markReady(cod, "s"); await o.markReceived(cod, "b");
     expect((await o.get(cod)).paymentStatus).toBe("CONFIRMED");
-    const x = await o.place("b", "s", [line], "ADDRESS", undefined, "jl", "", "TRANSFER_SIM", 0, 0);
+    const x = await o.place("b", "s", [line], "ADDRESS", undefined, "jl", "", "TRANSFER_SIM", 0, 0, "BCA");
     await o.cancel(x, "b");
     await rej(o.reportPayment(x, "b"), "CONFLICT");
   });

@@ -33,6 +33,7 @@ enum PaymentMethod {
   COD
   TRANSFER_SIM
   QRIS_SIM
+  PAYLATER_SIM
 }
 enum PaymentStatus {
   UNPAID
@@ -136,6 +137,7 @@ model Order {
   address String?
   note String?
   paymentMethod PaymentMethod
+  paymentProvider String?
   paymentStatus PaymentStatus @default(UNPAID)
   subtotalIdr Int
   serviceFeeIdr Int
@@ -253,4 +255,29 @@ model Notification {
   readAt DateTime?
   createdAt DateTime @default(now())
   @@index([userId])
+}
+
+// ---- Chat pembeli-penjual ----
+model ChatMessage {
+  id String @id @default(cuid())
+  buyerId String         // ID User pembeli, tanpa FK
+  sellerId String        // ID User penjual, tanpa FK
+  senderId String        // pengirim (pembeli atau penjual)
+  body String
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([buyerId, sellerId])
+  @@index([sellerId])
+}
+
+// ---- Kanal pembayaran penjual ----
+model PaymentChannel {
+  id String @id @default(cuid())
+  sellerId String        // ID User penjual, tanpa FK
+  method String          // TRANSFER_SIM, QRIS_SIM, PAYLATER_SIM
+  provider String        // BCA, DANA, Shopee PayLater, dst.
+  accountName String?
+  accountNo String?
+  @@unique([sellerId, method, provider])
+  @@index([sellerId])
 }

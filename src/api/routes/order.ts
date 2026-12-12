@@ -12,7 +12,7 @@ export const orderRoutes = {
   }),
   /** 21 */ placeOrder: defineRoute({
     roles: [...BUYER],
-    body: z.object({ handoverType: handover, handoverPointId: z.string().optional(), address: z.string().optional(), note: z.string().optional(), paymentMethod: z.enum(["COD", "TRANSFER_SIM", "QRIS_SIM"]) }),
+    body: z.object({ handoverType: handover, handoverPointId: z.string().optional(), address: z.string().optional(), note: z.string().optional(), paymentMethod: z.enum(["COD", "TRANSFER_SIM", "QRIS_SIM", "PAYLATER_SIM"]), paymentProvider: z.string().max(40).optional() }),
     async run({ rt, session, body }) {
       const orderIds = await rt.atomic((app) => app.requests.placeOrder({ session, ...body }));
       return created({ orderIds });

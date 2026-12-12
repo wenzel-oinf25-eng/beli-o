@@ -219,7 +219,7 @@ describe("API: validasi, peran, dan format error", () => {
     const seller = await signup("Sari", "sari@kampus.ac.id", "SELLER");
     const p = (await call("createProduct", { method: "POST", session: seller.session, body: { title: "A", priceIdr: 1000, stock: 5 } })).json.data.id;
     await app.concepts.cart.addItem(buyer.id, p, 1);
-    const placed = await call("placeOrder", { method: "POST", session: buyer.session, body: { handoverType: "ADDRESS", address: "Jl. Mawar", paymentMethod: "QRIS_SIM" } });
+    const placed = await call("placeOrder", { method: "POST", session: buyer.session, body: { handoverType: "ADDRESS", address: "Jl. Mawar", paymentMethod: "QRIS_SIM", paymentProvider: "DANA" } });
     expect(placed.status).toBe(201);
     const id = placed.json.data.orderIds[0];
     // penjual dapat notifikasi pesanan baru

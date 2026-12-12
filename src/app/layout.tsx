@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BackButton } from "@/components/back-button";
 import { Nav, SearchBox } from "@/components/nav";
 import { Splash } from "@/components/splash";
 import localFont from "next/font/local";
@@ -38,7 +39,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <Nav theme={theme} user={viewer ? { name: viewer.name, email: viewer.email, role: viewer.role } : null} />
           </div>
         </header>
-        <main id="isi">{children}</main>
+        <main id="isi"><BackButton />{children}</main>
         <footer className="site-footer">
           <div className="bar"><Link href="/settings">{t("Kebijakan privasi")}</Link><span>{t("Bantuan")}</span><span>{t("Beli-O, proyek kuliah")}</span></div>
         </footer>

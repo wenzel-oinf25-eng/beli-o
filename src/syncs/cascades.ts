@@ -55,11 +55,13 @@ export const s34NotifyBuyerOnProgress: Reg = (bus, c) => {
 };
 export const s35NotifySellerOnPaymentReport = orderEvent("Order.reportPayment", "PAYMENT_REPORTED", "seller");
 export const s36NotifyBuyerOnPaymentConfirm = orderEvent("Order.confirmPayment", "PAYMENT_CONFIRMED", "buyer");
+export const s38CleanChatOnDelete: Reg = (bus, c) => bus.on("Authentication.deleteAccount", async (a: Args) => { await c.chat.removeByUser(a[0] as string); });
+export const s39CleanPaymentChannelsOnDelete: Reg = (bus, c) => bus.on("Authentication.deleteAccount", async (a: Args) => { await c.paymentChannel.removeBySeller(a[0] as string); });
 export const s37CleanNotificationsOnDelete: Reg = (bus, c) => bus.on("Authentication.deleteAccount", async (a: Args) => { await c.notification.removeByUser(a[0] as string); });
 
 export const allCascades: Reg[] = [
   s01InitPreferenceOnRegister, s02JoinCommunityOnVerify, s11ReduceStockOnPlace, s12RemoveOrderedItemsFromCart,
   s13RestoreStockOnCancel, s20EndPromotionsOnTakedown, s24CleanPreferenceOnDelete, s25CleanCartOnDelete,
   s26CleanMembershipOnDelete, s27CleanReviewsOnDelete, s28AnonymizeOrdersOnDelete,
-  s33NotifySellerOnPlace, s34NotifyBuyerOnProgress, s35NotifySellerOnPaymentReport, s36NotifyBuyerOnPaymentConfirm, s37CleanNotificationsOnDelete,
+  s33NotifySellerOnPlace, s34NotifyBuyerOnProgress, s35NotifySellerOnPaymentReport, s36NotifyBuyerOnPaymentConfirm, s37CleanNotificationsOnDelete, s38CleanChatOnDelete, s39CleanPaymentChannelsOnDelete,
 ];

@@ -10,9 +10,11 @@ import { dayLabel, IncomeChart, monthLabel, type ChartPoint } from "@/components
 import { api, ApiError, idr, STATUS_LABEL, useApi } from "@/lib/client-api";
 import { VerificationRequestForm } from "./verification-form";
 import { useT } from "@/lib/i18n";
+import { todoCount } from "@/lib/badges";
+import { PaymentChannelsTab } from "./payment-channels";
 
 interface P { id: string; title: string; priceIdr: number; stock: number; status: string }
-interface O { id: string; buyer: string; status: string; totalIdr: number; placedAt: string; paymentMethod: "COD" | "TRANSFER_SIM" | "QRIS_SIM"; paymentStatus: "UNPAID" | "REPORTED" | "CONFIRMED" }
+interface O { id: string; buyer: string; status: string; totalIdr: number; placedAt: string; paymentMethod: "COD" | "TRANSFER_SIM" | "QRIS_SIM" | "PAYLATER_SIM"; paymentProvider?: string; paymentStatus: "UNPAID" | "REPORTED" | "CONFIRMED" }
 
 interface Stats { completedOrders: number; earnedIdr: number; last30DaysIdr: number; openOrders: number; pendingIdr: number; rating: { avg: number; count: number }; products: { id: string; title: string; rating: { avg: number; count: number } }[] }
 
@@ -92,16 +94,38 @@ function SellerIncome() {
   );
 }
 
+type SellerOrder = { id: string; buyer: string; status: string; paymentStatus: string };
+/** Satu langkah berikutnya yang menonjol; chat dan batalkan jadi tindakan sekunder di baris bawah. */
+function OrderActions({ o, run, reload }: { o: SellerOrder; run: (fn: () => Promise<unknown>, ok: string, reload: () => void) => void; reload: () => void }) {
+  const t = useT();
+  const post = (path: string, ok: string) => run(() => api(`/api/orders/${o.id}/${path}`, { method: "POST" }), ok, reload);
+  const live = o.status !== "CANCELLED";
+  const step = live && o.paymentStatus === "REPORTED" ? { label: "Konfirmasi pembayaran", go: () => post("payment/confirm", "Pembayaran dikonfirmasi") }
+    : o.status === "PENDING" ? { label: "Terima", go: () => post("accept", "Pesanan diterima") }
+    : o.status === "ACCEPTED" ? { label: "Siap diambil", go: () => post("ready", "Pesanan siap diambil") } : null;
+  const cancellable = o.status === "PENDING" || o.status === "ACCEPTED";
+  return (
+    <div className="act">
+      {step ? <button className="btn small act-main" onClick={step.go}>{t(step.label)}</button> : <span className="hint">{t(o.status === "CANCELLED" ? "Dibatalkan" : o.status === "READY" ? "Menunggu pembeli" : "Selesai")}</span>}
+      <div className="act-sub">
+        <Link className="btn small secondary" href={`/chat?to=${o.buyer}`}>{t("Chat pembeli")}</Link>
+        {cancellable && <button className="btn small ghost-danger" onClick={() => post("cancel", "Pesanan dibatalkan")}>{t("Batalkan")}</button>}
+      </div>
+    </div>
+  );
+}
+
 export function SellerDashboard() {
   const t = useT();
   const stats = useApi<Stats>("/api/seller/stats");
-  const [tab, setTab] = useState<"products" | "orders" | "reviews">("products");
-  const fresh = orderBadge("SELLER", useNotifs().items);
-  useEffect(() => { if (tab === "orders" && fresh > 0) void markAllNotifsRead(); }, [tab, fresh]);
+  const [tab, setTab] = useState<"products" | "orders" | "reviews" | "payments">("products");
+  const unseen = orderBadge("SELLER", useNotifs().items);
+  useEffect(() => { if (tab === "orders" && unseen > 0) void markAllNotifsRead(); }, [tab, unseen]);
   const reviews = useApi<SellerReview[]>("/api/seller/reviews");
   const ver = useApi<{ status: string }>("/api/verifications/me");
   const products = useApi<P[]>("/api/seller/products");
   const orders = useApi<{ items: O[] }>("/api/orders?pageSize=50");
+  const fresh = todoCount("SELLER", orders.data?.items ?? []);
   const [showForm, setShowForm] = useState(false);
   const toast = useToast();
   const run = async (fn: () => Promise<unknown>, ok: string, reload: () => void) => {
@@ -151,6 +175,7 @@ export function SellerDashboard() {
         <button role="tab" id="t-p" aria-selected={tab === "products"} aria-controls="pn-p" onClick={() => setTab("products")}>{t("Produk saya")}</button>
         <button role="tab" id="t-o" aria-selected={tab === "orders"} aria-controls="pn-o" onClick={() => setTab("orders")}>{t("Pesanan masuk")}{fresh > 0 && <><span className="count" aria-hidden="true">{fresh > 9 ? "9+" : fresh}</span><span className="sr-only">, {t("{n} baru", { n: fresh })}</span></>}</button>
         <button role="tab" id="t-r" aria-selected={tab === "reviews"} aria-controls="pn-r" onClick={() => setTab("reviews")}>{t("Ulasan pembeli")}</button>
+        <button role="tab" id="t-pay" aria-selected={tab === "payments"} aria-controls="pn-pay" onClick={() => setTab("payments")}>{t("Pembayaran")}</button>
       </div>
       {tab === "products" ? (
         <div role="tabpanel" id="pn-p" aria-labelledby="t-p">
@@ -174,6 +199,8 @@ export function SellerDashboard() {
             )}
           </Async>
         </div>
+      ) : tab === "payments" ? (
+        <div role="tabpanel" id="pn-pay" aria-labelledby="t-pay"><PaymentChannelsTab /></div>
       ) : tab === "reviews" ? (
         <div role="tabpanel" id="pn-r" aria-labelledby="t-r">
           <Async s={reviews} skeleton={<Skeleton />} empty={(d) => (d.length === 0 ? <EmptyState title={t("Belum ada ulasan")}><p>{t("Ulasan muncul setelah pembeli menerima barang.")}</p></EmptyState> : null)}>
@@ -190,12 +217,9 @@ export function SellerDashboard() {
                 <tbody>{d.items.map((o) => (
                   <tr key={o.id}>
                     <td>#{o.id.slice(0, 8)}</td><td className="num">{idr(o.totalIdr)}</td><td><span className="badge status">{t(STATUS_LABEL[o.status])}</span></td>
-                    <td><PaymentBadge method={o.paymentMethod} status={o.paymentStatus} /></td>
-                    <td className="row">
-                      {o.paymentStatus === "REPORTED" && o.status !== "CANCELLED" && <button className="btn small" onClick={() => run(() => api(`/api/orders/${o.id}/payment/confirm`, { method: "POST" }), "Pembayaran dikonfirmasi", orders.reload)}>{t("Konfirmasi pembayaran")}</button>}
-                      {o.status === "PENDING" && <button className="btn small" onClick={() => run(() => api(`/api/orders/${o.id}/accept`, { method: "POST" }), "Pesanan diterima", orders.reload)}>{t("Terima")}</button>}
-                      {o.status === "ACCEPTED" && <button className="btn small" onClick={() => run(() => api(`/api/orders/${o.id}/ready`, { method: "POST" }), "Pesanan siap diambil", orders.reload)}>{t("Siap diambil")}</button>}
-                      {(o.status === "PENDING" || o.status === "ACCEPTED") && <button className="btn small danger" onClick={() => run(() => api(`/api/orders/${o.id}/cancel`, { method: "POST" }), "Pesanan dibatalkan", orders.reload)}>{t("Batalkan")}</button>}
+                    <td><PaymentBadge method={o.paymentMethod} status={o.paymentStatus} provider={o.paymentProvider} /></td>
+                    <td className="act-cell">
+                      <OrderActions o={o} run={run} reload={orders.reload} />
                     </td>
                   </tr>))}</tbody>
               </table></div>

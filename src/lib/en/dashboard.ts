@@ -116,3 +116,47 @@ Object.assign(dashboard, {
   "Konfirmasi penerimaan": "Confirm receipt", "Ya, sudah saya terima": "Yes, I've received it",
   "Pastikan barang sudah Anda terima dan sesuai. Setelah ini pesanan dianggap selesai.": "Make sure you've received the item and it's as expected. The order will then be considered complete.",
 });
+Object.assign(dashboard, { "Umum": "General", "tanpa komunitas": "no community" });
+
+Object.assign(dashboard, {
+  "Tentang Beli-O": "About Beli-O",
+  "Jual beli kampus yang aman, dekat, dan terpercaya.": "Safe, close-by and trusted campus buying and selling.",
+  "Cara kerja": "How it works",
+  "Percakapan": "Conversation",
+  "Belum ada pesan. Tulis pesan pertama Anda.": "No messages yet. Write your first message.",
+  "Pesan": "Message",
+  "Tulis pesan…": "Write a message…",
+  "Kirim": "Send",
+  "Chat": "Chat",
+  "Daftar percakapan": "Conversation list",
+  "Belum ada percakapan. Mulai dari halaman produk atau pesanan dengan tombol Chat.": "No conversations yet. Start from a product or order page with the Chat button.",
+  "Anda": "You",
+  "Pilih percakapan di samping.": "Pick a conversation on the side.",
+  "Komunitas kampus": "Campus community",
+  "Masuk dengan email kampus (nama@kampus.ac.id) agar otomatis tergabung di komunitas kampus Anda.": "Sign in with your campus email (name@campus.ac.id) to automatically join your campus community.",
+  "Anda belum mengikuti komunitas": "You have not joined a community yet",
+  "Daftar dengan email kampus (nama@kampus.ac.id) untuk bergabung otomatis, atau cari komunitas di pengaturan.": "Register with your campus email (name@campus.ac.id) to join automatically, or check communities in settings.",
+  "Buka pengaturan": "Open settings",
+  "Komunitas yang saya ikuti": "Communities I follow",
+  "Titik temu": "Meeting point",
+  "{n} unit": "{n} unit(s)",
+  "Serah terima": "Handover",
+  "Chat penjual": "Chat seller",
+  "Chat pembeli": "Chat buyer",
+  "Apa itu Beli-O?": "What is Beli-O?",
+  "Beli-O adalah marketplace khusus lingkungan kampus. Mahasiswa dan staf dapat jual beli barang dengan aman, dekat, dan terpercaya.": "Beli-O is a marketplace for the campus community. Students and staff can buy and sell safely, nearby and with trust.",
+  "Saat mendaftar dengan email kampus (nama@kampus.ac.id), Anda otomatis bergabung ke komunitas kampus tersebut. Setiap barang memiliki tag lokasi sehingga mudah dibedakan antara barang komunitas kampus dan barang umum.": "When you register with a campus email (name@campus.ac.id) you automatically join that campus community. Every item has a location tag so campus items are easy to tell apart from general ones.",
+  "Serah terima dilakukan di titik temu yang disepakati di area kampus, jadi tidak perlu bertemu di tempat asing.": "Handover happens at an agreed meeting point on campus, so you never meet in unfamiliar places.",
+  "Penjual dapat mengajukan verifikasi dengan data toko dan identitas. Admin memeriksa dulu sebelum lencana verifikasi diberikan.": "Sellers can apply for verification with shop and identity data. An admin reviews it before the badge is given.",
+  "Pilih COD, transfer, atau QRIS. Pembayaran transfer dan QRIS di sini masih simulasi untuk keperluan demo.": "Choose COD, transfer or QRIS. Transfer and QRIS payments here are simulated for demo purposes.",
+  "Ulasan dan chat": "Reviews and chat",
+  "Beri rating dan ulasan setelah barang diterima. Tanyakan detail barang langsung ke penjual lewat fitur chat.": "Rate and review after receiving the item. Ask the seller about details through chat.",
+  "Cari barang di katalog": "Browse items in the catalog",
+  "Masukkan ke keranjang dan checkout": "Add to cart and check out",
+  "Bayar dan tunggu penjual menyiapkan": "Pay and wait for the seller to prepare",
+  "Ambil di titik temu, konfirmasi, lalu beri ulasan": "Pick up at the meeting point, confirm, then review",
+});
+Object.assign(dashboard, {"Belum ada titik temu":"No meeting points yet","Lihat barang komunitas":"See community items","Kelola":"Manage"});
+Object.assign(dashboard, {"Chat belum siap di server. Pastikan migrasi database chat sudah dijalankan.":"Chat is not ready on the server. Make sure the chat database migration has been run.","Pengguna":"User","Anda sedang chat dengan":"You are chatting with"});
+Object.assign(dashboard, {"Kembali":"Back","Kurangi":"Decrease","Tambah":"Increase","Lihat detail lengkap dan ulasan":"See full details and reviews"});
+Object.assign(dashboard, {"Titik pengambilan":"Pickup point","Alamat pengiriman":"Delivery address","Anda tergabung di komunitas kampus, ambil barang di salah satu titik berikut (bayar tunai).":"You are in a campus community: pick up your items at one of these points (cash payment).","Anda belum tergabung di komunitas kampus, barang dikirim ke alamat yang Anda tulis.":"You have not joined a campus community, so items are delivered to the address you write.","Pilih bank, dompet, atau penyedia pembayaran.":"Choose a bank, wallet, or payment provider.","Tunai (bayar di tempat)":"Cash (pay on the spot)","Pengambilan di titik pengambilan dibayar tunai saat serah terima. Transfer, QRIS, dan paylater tersedia untuk pengiriman ke alamat.":"Pickup is paid in cash at handover. Transfer, QRIS and paylater are available for delivery to an address.","Transfer bank":"Bank transfer","QRIS":"QRIS","Paylater":"Paylater","Petunjuk pembayaran muncul di halaman Pesanan saya setelah pesanan dibuat. Hanya penyedia yang diterima semua penjual di keranjang yang tampil.":"Payment instructions appear on My orders after the order is placed. Only providers accepted by every seller in the cart are shown.","simulasi":"simulation","Selesaikan lewat aplikasi {name}, lalu tekan tombol di bawah.":"Complete it in the {name} app, then press the button below.","Pindai dengan {name}, lalu tekan tombol di bawah.":"Scan with {name}, then press the button below.","Transfer ke rekening {name}":"Transfer to {name} account","a.n.":"a/n","Beli-O (simulasi)":"Beli-O (simulation)","Metode pembayaran disimpan":"Payment methods saved","Metode pembayaran yang saya terima":"Payment methods I accept","Tunai selalu tersedia untuk pengambilan di titik temu. Pilih bank, dompet, dan paylater yang Anda terima untuk pengiriman ke alamat. Jika tidak memilih apa pun, semua penyedia bawaan platform (simulasi) diterima.":"Cash is always available for pickup at meeting points. Choose the banks, wallets and paylater you accept for delivery. If you choose none, all default platform providers (simulation) are accepted.","Nama pemilik":"Account holder name","Nomor rekening":"Account number","Nomor akun atau ID":"Account number or ID","Simpan metode pembayaran":"Save payment methods"});

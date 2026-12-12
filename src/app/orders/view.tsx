@@ -7,9 +7,10 @@ import { StarInput } from "@/components/stars";
 import { SafeImage } from "@/components/safe-image";
 import { api, ApiError, idr, STATUS_LABEL, useApi } from "@/lib/client-api";
 import { useLang, useT } from "@/lib/i18n";
+import { METHOD_LABEL } from "@/lib/payment-catalog";
 import { markAllNotifsRead, orderBadge, useNotifs } from "@/lib/notif-store";
 
-interface Order { id: string; status: string; totalIdr: number; handoverType: string; placedAt: string; paymentMethod: "COD" | "TRANSFER_SIM" | "QRIS_SIM"; paymentStatus: "UNPAID" | "REPORTED" | "CONFIRMED" }
+interface Order { id: string; seller?: string; status: string; totalIdr: number; handoverType: string; placedAt: string; paymentMethod: "COD" | "TRANSFER_SIM" | "QRIS_SIM" | "PAYLATER_SIM"; paymentProvider?: string; paymentStatus: "UNPAID" | "REPORTED" | "CONFIRMED" }
 interface Detail extends Order { items: { id: string; item: string; titleSnapshot: string; unitPriceIdr: number; quantity: number }[] }
 
 function ReviewProduct({ id, fallback }: { id: string; fallback: string }) {
@@ -23,20 +24,28 @@ function ReviewProduct({ id, fallback }: { id: string; fallback: string }) {
   );
 }
 
-/** Daftar barang pesanan (hanya baca). */
+function OrderLine({ i }: { i: Detail["items"][number] }) {
+  const t = useT();
+  const p = useApi<{ imageUrl?: string; description?: string }>(`/api/products/${i.item}`);
+  return (
+    <li className="order-line">
+      <Link href={`/products/${i.item}`} className="thumb-img" aria-label={i.titleSnapshot}>{p.data?.imageUrl ? <SafeImage src={p.data.imageUrl} alt="" sizes="80px" /> : <span aria-hidden="true">{i.titleSnapshot.slice(0, 1).toUpperCase()}</span>}</Link>
+      <div className="ol-main">
+        <Link href={`/products/${i.item}`}><strong>{i.titleSnapshot}</strong></Link>
+        {p.data?.description && <p className="desc">{p.data.description}</p>}
+        <p className="muted" style={{ margin: 0 }}>{t("{n} unit", { n: i.quantity })} × {idr(i.unitPriceIdr)}</p>
+      </div>
+      <div className="ol-price"><strong>{idr(i.unitPriceIdr * i.quantity)}</strong></div>
+    </li>
+  );
+}
+
+/** Barang pesanan seperti di keranjang: gambar, jumlah unit, harga. */
 function ItemsList({ id }: { id: string }) {
   const d = useApi<Detail>(`/api/orders/${id}`);
   return (
-    <Async s={d} skeleton={<Skeleton rows={1} h={48} />}>
-      {(o) => (
-        <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0" }}>
-          {o.items.map((i) => (
-            <li key={i.id} style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
-              <div className="row between"><span>{i.quantity} × {i.titleSnapshot}</span><span>{idr(i.unitPriceIdr * i.quantity)}</span></div>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Async s={d} skeleton={<Skeleton rows={1} h={80} />}>
+      {(o) => <ul className="order-lines">{o.items.map((i) => <OrderLine key={i.id} i={i} />)}</ul>}
     </Async>
   );
 }
@@ -97,13 +106,10 @@ function OrderFlow({ o, act, toast }: { o: Order; act: (id: string, a: "cancel" 
   const cancellable = o.status === "PENDING" || o.status === "ACCEPTED";
   return (
     <div className="flow">
-      <ol className="flow-steps" aria-label={t("Tahapan pesanan")}>
-        {steps.map((x) => <li key={x.key} className={x.done ? "done" : x.key === cur ? "cur" : ""} aria-current={x.key === cur ? "step" : undefined}><span className="dot" aria-hidden="true">{x.done ? "✓" : ""}</span>{t(x.label)}</li>)}
-      </ol>
       <div className="flow-next">
         {cur === "paid" && (o.paymentStatus === "REPORTED"
           ? <p className="flow-note">{t("Pembayaran sudah Anda laporkan. Menunggu konfirmasi penjual.")}</p>
-          : <div className="pay-box"><p className="flow-title">{t("Langkah berikutnya: bayar pesanan")}</p><PayPanel orderId={o.id} totalIdr={o.totalIdr} method={o.paymentMethod as "TRANSFER_SIM" | "QRIS_SIM"} /><button className="btn small" onClick={() => act(o.id, "payment/report")}>{t("Saya sudah bayar")}</button></div>)}
+          : <div className="pay-box"><p className="flow-title">{t("Langkah berikutnya: bayar pesanan")}</p><PayPanel orderId={o.id} totalIdr={o.totalIdr} method={o.paymentMethod as "TRANSFER_SIM" | "QRIS_SIM" | "PAYLATER_SIM"} provider={o.paymentProvider ?? ""} seller={o.seller ?? ""} /><button className="btn small" onClick={() => act(o.id, "payment/report")}>{t("Saya sudah bayar")}</button></div>)}
         {cur === "accepted" && <p className="flow-note">{t("Menunggu penjual menerima pesanan Anda.")}</p>}
         {cur === "ready" && <p className="flow-note">{t("Penjual sedang menyiapkan barang. Anda akan diberi tahu saat siap diambil.")}</p>}
         {cur === "received" && (
@@ -121,9 +127,9 @@ function OrderFlow({ o, act, toast }: { o: Order; act: (id: string, a: "cancel" 
   );
 }
 
-export function PaymentBadge({ method, status }: { method: Order["paymentMethod"]; status: Order["paymentStatus"] }) {
+export function PaymentBadge({ method, status, provider }: { method: Order["paymentMethod"]; status: Order["paymentStatus"]; provider?: string }) {
   const t = useT();
-  const how = t(method === "COD" ? "Bayar di tempat (COD)" : method === "QRIS_SIM" ? "QRIS (simulasi)" : "Transfer (simulasi)");
+  const how = method === "COD" ? t("Tunai (bayar di tempat)") : `${t(METHOD_LABEL[method])}${provider ? ` ${provider}` : ""} (${t("simulasi")})`;
   const cls = status === "CONFIRMED" ? "badge verified" : status === "REPORTED" ? "badge status" : "badge community";
   const label = status === "CONFIRMED" ? "Pembayaran terkonfirmasi" : status === "REPORTED" ? "Menunggu konfirmasi penjual" : method === "COD" ? "Dibayar saat serah terima" : "Belum dibayar";
   return <><span className="muted">{how}</span> · <span className={cls}>{t(label)}</span></>;
@@ -136,7 +142,6 @@ export function OrdersView() {
   const lang = useLang();
   const [status, setStatus] = useState("");
   const orders = useApi<{ items: Order[] }>(`/api/orders?pageSize=50${status ? `&status=${status}` : ""}`);
-  const [open, setOpen] = useState<string | null>(null);
   const toast = useToast();
   const act = async (id: string, action: "cancel" | "received" | "payment/report") => {
     try { await api(`/api/orders/${id}/${action}`, { method: "POST" }); toast.show(t(action === "cancel" ? "Pesanan dibatalkan, stok dikembalikan" : action === "received" ? "Pesanan ditandai diterima" : "Pembayaran dilaporkan, menunggu konfirmasi penjual")); orders.reload(); }
@@ -150,18 +155,19 @@ export function OrdersView() {
       </div>
       <Async s={orders} empty={(d) => (d.items.length === 0 ? <EmptyState title={t("Belum ada pesanan")}><p>{t("Pesanan Anda akan muncul di sini.")}</p><Link className="btn" href="/catalog">{t("Mulai belanja")}</Link></EmptyState> : null)}>
         {(d) => d.items.map((o) => (
-          <article key={o.id} className="card" aria-label={t("Pesanan {id}", { id: o.id.slice(0, 8) })}>
+          <article key={o.id} className="card order-card" aria-label={t("Pesanan {id}", { id: o.id.slice(0, 8) })}>
             <div className="row between">
               <div><strong>#{o.id.slice(0, 8)}</strong> <span className="muted">{new Date(o.placedAt).toLocaleDateString(lang === "en" ? "en-GB" : "id-ID", { day: "numeric", month: "short", year: "numeric" })}</span></div>
               <span className="badge status">{t(STATUS_LABEL[o.status])}</span>
             </div>
-            <p style={{ margin: "8px 0" }}>{t(o.handoverType === "MEETING_POINT" ? "Ambil di titik temu" : "Dikirim ke alamat")} · <strong>{idr(o.totalIdr)}</strong></p>
-            <p style={{ margin: "0 0 8px" }}><PaymentBadge method={o.paymentMethod} status={o.paymentStatus} /></p>
-            <OrderFlow o={o} act={act} toast={toast.show} />
-            <div className="row" style={{ marginTop: 12 }}>
-              <button className="btn small secondary" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? null : o.id)}>{t(open === o.id ? "Sembunyikan barang" : "Lihat barang")}</button>
+            <ItemsList id={o.id} />
+            <div className="order-meta">
+              <p><span className="muted">{t("Metode pembayaran")}</span><span><PaymentBadge method={o.paymentMethod} status={o.paymentStatus} provider={o.paymentProvider} /></span></p>
+              <p><span className="muted">{t("Serah terima")}</span><span>{t(o.handoverType === "MEETING_POINT" ? "Ambil di titik temu" : "Dikirim ke alamat")}</span></p>
+              <p className="order-total"><span>{t("Total")}</span><strong>{idr(o.totalIdr)}</strong></p>
             </div>
-            {open === o.id && <ItemsList id={o.id} />}
+            <OrderFlow o={o} act={act} toast={toast.show} />
+            <div className="row" style={{ marginTop: 8 }}><Link className="btn small secondary" href={`/chat?to=${o.seller}`}>{t("Chat penjual")}</Link></div>
           </article>
         ))}
       </Async>

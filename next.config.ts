@@ -12,7 +12,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  images: { remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }] },
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
+      // Backend Go menyajikan gambar dari FrontendOrigin: isi UPLOAD_IMAGE_HOST (mis. beli-o.example.com).
+      ...(process.env.UPLOAD_IMAGE_HOST ? [{ protocol: "https" as const, hostname: process.env.UPLOAD_IMAGE_HOST }] : []),
+    ],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

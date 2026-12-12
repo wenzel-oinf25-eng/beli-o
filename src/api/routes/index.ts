@@ -8,6 +8,8 @@ import { preferenceRoutes } from "./preference";
 import { verificationRoutes } from "./verification";
 import { communityRoutes } from "./community";
 import { notificationRoutes } from "./notification";
+import { chatRoutes } from "./chat";
+import { paymentChannelRoutes } from "./paymentchannel";
 
 /** Gabungan semua route. Nomor di komentar mengikuti docs/api-table.md. */
 export const R = {
@@ -21,4 +23,6 @@ export const R = {
   ...verificationRoutes,
   ...communityRoutes,
   ...notificationRoutes,
+  ...chatRoutes,
+  ...paymentChannelRoutes,
 };

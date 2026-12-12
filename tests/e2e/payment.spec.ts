@@ -23,7 +23,10 @@ test("QRIS simulasi: pembeli lapor bayar, penjual konfirmasi, keduanya diberi no
   await b.request.delete("/api/cart"); // keranjang bersih supaya tes bisa diulang
   expect((await b.request.post("/api/cart/items", { data: { itemId: pid, quantity: 1 } })).ok()).toBeTruthy();
   await b.goto("/checkout");
-  await b.getByLabel("QRIS (simulasi)").check();
+  await b.getByLabel("Kirim ke alamat").check();
+  await b.getByLabel("Alamat pengantaran").fill("Jl. Mawar 1, Surabaya");
+  await b.getByLabel("QRIS", { exact: true }).check();
+  await b.getByLabel("DANA").check();
   await b.getByRole("button", { name: "Buat pesanan" }).click();
   await b.goto("/orders");
   await expect(b.getByRole("img", { name: /Kode QR pembayaran simulasi/ })).toBeVisible(slow);

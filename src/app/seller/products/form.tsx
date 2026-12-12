@@ -1,4 +1,5 @@
 "use client";
+import { uploadImage } from "@/lib/upload-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -29,11 +30,8 @@ export function ProductForm({ id }: { id?: string }) {
     if (!file) return;
     setImgErr(undefined); setUploading(true);
     try {
-      const fd = new FormData(); fd.append("file", file);
-      const res = await fetch("/api/uploads", { method: "POST", body: fd });
-      const j = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!res.ok || !j.url) throw new Error(j.error ?? "Gagal mengunggah gambar");
-      setF((cur) => ({ ...cur, imageUrl: j.url! }));
+      const url = await uploadImage(file);
+      setF((cur) => ({ ...cur, imageUrl: url }));
     } catch (err) { setImgErr(t(err instanceof Error ? err.message : "Gagal mengunggah gambar")); }
     finally { setUploading(false); e.target.value = ""; }
   }
