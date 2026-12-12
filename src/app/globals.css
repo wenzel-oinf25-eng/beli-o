@@ -672,7 +672,7 @@ input.switch { width: 52px; min-width: 52px; height: 30px; min-height: 30px; pad
 .about-steps{list-style:none;padding:0;margin:12px 0 28px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));counter-reset:s}
 .about-steps li{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;font-weight:600}
 .about-steps .n{width:32px;height:32px;border-radius:50%;background:#FCA311;color:#000;display:grid;place-items:center;font-weight:800}
-.chat{gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 8px 24px rgba(20,33,61,.08)}
+.chat{gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--surface);box-shadow:0 8px 24px rgba(20,33,61,.08)}
 .chat-list{border:0;border-right:1px solid var(--line);border-radius:0;background:rgba(20,33,61,.03)}
 .chat-list button{display:flex;gap:10px;align-items:center}
 .chat-list .av{width:40px;height:40px;font-size:16px}
@@ -682,12 +682,12 @@ input.switch { width: 52px; min-width: 52px; height: 30px; min-height: 30px; pad
 .chat-head{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#14213D;color:#fff}
 .chat-head .av{width:36px;height:36px;font-size:15px;background:#FCA311;color:#000}
 .chat-msgs{background:rgba(20,33,61,.03)}
-.bubble{background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.bubble{background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .bubble.me{border:0;border-bottom-left-radius:14px;border-bottom-right-radius:4px}
 .chat-empty{margin:auto;text-align:center;opacity:.7;display:grid;gap:4px;font-size:15px}
 .chat-empty span{font-size:34px}
 .chat-empty-pane{display:grid;place-items:center;min-height:50vh}
-.chat-form{background:#fff}
+.chat-form{background:var(--surface)}
 .chat-form input{border-radius:99px;padding:10px 16px}
 .chat-form .btn{border-radius:99px}
 @media (max-width:760px){.chat-list{border-right:0;border-bottom:1px solid var(--line);max-height:200px}.about-hero{padding:24px 20px}}
@@ -739,3 +739,11 @@ dialog.quick{max-width:760px;width:calc(100% - 24px);padding:0;overflow:hidden}
 .pc-card legend{padding:0 6px}
 .pc-item{padding:4px 0}
 .pc-acc{display:grid;gap:6px;margin:4px 0 8px 30px}
+
+/* Chat: gelembung pesan lawan bicara agar terlihat di mode gelap */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .bubble:not(.me) { background: var(--tint); border-color: var(--input-line); }
+  :root:not([data-theme="light"]) .bubble.me { background: #3a5a9f; color: #fff; }
+}
+:root[data-theme="dark"] .bubble:not(.me) { background: var(--tint); border-color: var(--input-line); }
+:root[data-theme="dark"] .bubble.me { background: #3a5a9f; color: #fff; }
