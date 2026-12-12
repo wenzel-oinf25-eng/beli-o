@@ -664,13 +664,13 @@ input.switch { width: 52px; min-width: 52px; height: 30px; min-height: 30px; pad
 .about-hero .eyebrow{color:#FCA311;font-weight:800;text-transform:uppercase;letter-spacing:.1em;font-size:12px;opacity:1}
 .about-hero .btn{position:relative;z-index:1}
 .about-grid{gap:16px}
-.about-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 18px rgba(20,33,61,.06);transition:transform .2s}
+.about-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 18px rgba(20,33,61,.06);transition:transform .2s}
 .about-card:hover{transform:translateY(-3px)}
 .about-card h3{margin:12px 0 6px}
 .about-card p{margin:0;opacity:.85;font-size:14.5px;line-height:1.55}
 .ab-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#14213D;color:#FCA311}
 .about-steps{list-style:none;padding:0;margin:12px 0 28px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));counter-reset:s}
-.about-steps li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;font-weight:600}
+.about-steps li{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;font-weight:600}
 .about-steps .n{width:32px;height:32px;border-radius:50%;background:#FCA311;color:#000;display:grid;place-items:center;font-weight:800}
 .chat{gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 8px 24px rgba(20,33,61,.08)}
 .chat-list{border:0;border-right:1px solid var(--line);border-radius:0;background:rgba(20,33,61,.03)}
