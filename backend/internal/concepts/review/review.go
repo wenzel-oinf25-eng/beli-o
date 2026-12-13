@@ -2,6 +2,7 @@
 package review
 
 import (
+	"database/sql"
 	"math"
 	"sort"
 	"strings"
@@ -29,6 +30,7 @@ type Summary struct {
 type Store struct {
 	mu   sync.Mutex
 	now  func() time.Time
+	db   *sql.DB
 	rows []*Review
 }
 
@@ -53,6 +55,9 @@ func (s *Store) Add(buyer, purchasedItem, product string, rating int, comment st
 	if rating < 1 || rating > 5 {
 		return "", errs.New(errs.Invalid, "Rating harus bilangan bulat 1 sampai 5")
 	}
+	if s.db != nil {
+		return s.addDB(buyer, purchasedItem, product, rating, comment)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, r := range s.rows {
@@ -66,6 +71,9 @@ func (s *Store) Add(buyer, purchasedItem, product string, rating int, comment st
 }
 
 func (s *Store) List(product string) []Review {
+	if s.db != nil {
+		return s.queryDB(`WHERE "productId" = $1 ORDER BY "createdAt", "id"`, product)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []Review{}
@@ -79,6 +87,9 @@ func (s *Store) List(product string) []Review {
 
 // RatingSummary: rata-rata dan jumlah per produk; produk tanpa ulasan tidak muncul.
 func (s *Store) RatingSummary(productIDs []string) map[string]Summary {
+	if s.db != nil {
+		return s.ratingSummaryDB(productIDs)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sum := map[string]int{}
@@ -100,6 +111,9 @@ func (s *Store) RatingSummary(productIDs []string) map[string]Summary {
 
 // Get: requires ulasan ada.
 func (s *Store) Get(reviewID string) (Review, error) {
+	if s.db != nil {
+		return s.getDB(reviewID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.find(reviewID)
@@ -111,6 +125,12 @@ func (s *Store) Get(reviewID string) (Review, error) {
 
 // ListByProducts: terbaru dulu.
 func (s *Store) ListByProducts(productIDs []string) []Review {
+	if s.db != nil {
+		if len(productIDs) == 0 {
+			return []Review{}
+		}
+		return s.queryDB(`WHERE "productId" = ANY($1) ORDER BY "createdAt" DESC, "id" DESC`, productIDs)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []Review{}
@@ -130,6 +150,9 @@ func (s *Store) ListByProducts(productIDs []string) []Review {
 
 // Reply: requires ulasan ada dan teks 1..500 karakter. Kepemilikan produk diperiksa oleh sync.
 func (s *Store) Reply(reviewID, text string) error {
+	if s.db != nil {
+		return s.replyDB(reviewID, text)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.find(reviewID)
@@ -147,6 +170,9 @@ func (s *Store) Reply(reviewID, text string) error {
 
 // Remove: requires ulasan ada.
 func (s *Store) Remove(reviewID string) error {
+	if s.db != nil {
+		return s.removeDB(reviewID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, r := range s.rows {
@@ -159,6 +185,10 @@ func (s *Store) Remove(reviewID string) error {
 }
 
 func (s *Store) RemoveByBuyer(buyer string) {
+	if s.db != nil {
+		s.removeByBuyerDB(buyer)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.rows[:0]

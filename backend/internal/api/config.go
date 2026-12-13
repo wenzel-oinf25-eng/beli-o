@@ -15,6 +15,8 @@ type Config struct {
 	GeneralPerMinute        int           // bawaan 300 per IP
 	AuthPerMinute           int           // login, registrasi, verifikasi: bawaan 10 per IP
 	WritePerMinute          int           // pembuatan pesanan: bawaan 30 per IP
+	UploadPerMinute         int           // unggah gambar: bawaan 20 per IP
+	VerificationPerMinute   int           // pengajuan verifikasi (unggah foto): bawaan 5 per IP
 	TrustProxy              bool          // percaya X-Forwarded-For (hanya di belakang proxy tepercaya)
 	ExposeVerificationToken bool          // hanya demo: kembalikan token verifikasi (tanpa pengiriman email)
 }
@@ -37,5 +39,11 @@ func (c *Config) defaults() {
 	}
 	if c.WritePerMinute == 0 {
 		c.WritePerMinute = 30
+	}
+	if c.UploadPerMinute == 0 {
+		c.UploadPerMinute = 20
+	}
+	if c.VerificationPerMinute == 0 {
+		c.VerificationPerMinute = 5
 	}
 }

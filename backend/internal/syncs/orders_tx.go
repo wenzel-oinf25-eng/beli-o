@@ -59,6 +59,9 @@ func (a *App) placeOrderTx(user string, args PlaceArgs, groups []sellerGroup) ([
 	}
 	// Pesanan sudah tersimpan: gagal notifikasi tidak boleh membuat checkout tampak gagal.
 	for i, g := range groups {
+		if err := a.recordProvider(placed[i], args); err != nil {
+			slog.Error("penyedia pembayaran gagal dicatat", "order", placed[i], "err", err)
+		}
 		if _, err := a.C.Notification.Notify(g.Seller, notification.OrderPlaced, placed[i]); err != nil {
 			slog.Error("notifikasi pesanan gagal", "order", placed[i], "err", err)
 		}

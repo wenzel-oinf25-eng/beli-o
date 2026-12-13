@@ -26,6 +26,9 @@ type client struct {
 	hc   *http.Client
 }
 
+// serverFn membuat server uji; dipakai dua kali: dengan concept memori (newServer) dan dengan PostgreSQL asli (newPGServer).
+type serverFn func(t *testing.T, mut func(*Config)) (*httptest.Server, *syncs.App)
+
 func newServer(t *testing.T, mut func(*Config)) (*httptest.Server, *syncs.App) {
 	t.Helper()
 	app := syncs.New(syncs.NewConcepts(nil))
@@ -139,7 +142,9 @@ func TestHealthAndSecurityHeaders(t *testing.T) {
 	}
 }
 
-func TestAuthFlow(t *testing.T) {
+func TestAuthFlow(t *testing.T) { testAuthFlow(t, newServer) }
+
+func testAuthFlow(t *testing.T, newServer serverFn) {
 	srv, _ := newServer(t, nil)
 	c := newClient(t, srv)
 	reg := map[string]string{"name": "Dina", "email": "dina@kampus.ac.id", "password": pw, "role": "BUYER"}
@@ -225,7 +230,9 @@ func TestCookieSecureFlag(t *testing.T) {
 	}
 }
 
-func TestCSRFAndCORS(t *testing.T) {
+func TestCSRFAndCORS(t *testing.T) { testCSRFAndCORS(t, newServer) }
+
+func testCSRFAndCORS(t *testing.T, newServer serverFn) {
 	srv, _ := newServer(t, nil)
 	c := newClient(t, srv)
 	c.login("bima@kampus.ac.id")
@@ -351,7 +358,9 @@ func TestBodyValidation(t *testing.T) {
 	})
 }
 
-func TestAuthorization(t *testing.T) {
+func TestAuthorization(t *testing.T) { testAuthorization(t, newServer) }
+
+func testAuthorization(t *testing.T, newServer serverFn) {
 	srv, _ := newServer(t, nil)
 	guest, buyer, seller, admin := newClient(t, srv), newClient(t, srv), newClient(t, srv), newClient(t, srv)
 	buyer.login("bima@kampus.ac.id")
@@ -397,7 +406,9 @@ func TestAuthorization(t *testing.T) {
 	})
 }
 
-func TestProductLifecycle(t *testing.T) {
+func TestProductLifecycle(t *testing.T) { testProductLifecycle(t, newServer) }
+
+func testProductLifecycle(t *testing.T, newServer serverFn) {
 	srv, _ := newServer(t, nil)
 	guest, seller, admin := newClient(t, srv), newClient(t, srv), newClient(t, srv)
 	seller.login("sari@kampus.ac.id")
@@ -458,13 +469,20 @@ func TestProductLifecycle(t *testing.T) {
 	})
 	t.Run("categories/effects_lists_categories", func(t *testing.T) {
 		_, body, _ := guest.do("GET", "/api/v1/categories", nil)
-		if len(items(get(body, "data"))) != 4 {
+		// Memori: 4 kategori seed. PostgreSQL: seed ditambah kategori dari migrasi data (202612110002), jadi minimal 4.
+		names := map[string]bool{}
+		for _, c := range items(get(body, "data")) {
+			names[str(c.(map[string]any)["name"])] = true
+		}
+		if len(names) < 4 || !names["Buku"] || !names["Elektronik"] || !names["Fesyen"] || !names["Perlengkapan kos"] {
 			t.Fatalf("kategori = %v", body)
 		}
 	})
 }
 
-func TestShoppingFlow(t *testing.T) {
+func TestShoppingFlow(t *testing.T) { testShoppingFlow(t, newServer) }
+
+func testShoppingFlow(t *testing.T, newServer serverFn) {
 	srv, _ := newServer(t, nil)
 	guest, bima, citra, sari, admin := newClient(t, srv), newClient(t, srv), newClient(t, srv), newClient(t, srv), newClient(t, srv)
 	bima.login("bima@kampus.ac.id")
@@ -620,7 +638,7 @@ func TestShoppingFlow(t *testing.T) {
 	})
 	t.Run("cancel/effects_restores_stock", func(t *testing.T) {
 		bima.do("POST", "/api/v1/cart/items", map[string]any{"itemId": calc, "quantity": 1})
-		_, body, _ := bima.do("POST", "/api/v1/orders", map[string]string{"handoverType": "ADDRESS", "address": "Jl. Kos 5", "paymentMethod": "TRANSFER_SIM"})
+		_, body, _ := bima.do("POST", "/api/v1/orders", map[string]string{"handoverType": "ADDRESS", "address": "Jl. Kos 5", "paymentMethod": "TRANSFER_SIM", "paymentProvider": "BCA"})
 		id := str(items(get(body, "data", "orderIds"))[0])
 		code, _, _ := bima.do("POST", "/api/v1/orders/"+id+"/report-payment", nil)
 		expect(t, code, 200, "lapor bayar")
@@ -639,6 +657,10 @@ func TestShoppingFlow(t *testing.T) {
 }
 
 func TestPromotionVerificationAndPreferences(t *testing.T) {
+	testPromotionVerificationAndPreferences(t, newServer)
+}
+
+func testPromotionVerificationAndPreferences(t *testing.T, newServer serverFn) {
 	srv, _ := newServer(t, nil)
 	guest, bima, sari, admin := newClient(t, srv), newClient(t, srv), newClient(t, srv), newClient(t, srv)
 	bima.login("bima@kampus.ac.id")
@@ -727,7 +749,9 @@ func TestPromotionVerificationAndPreferences(t *testing.T) {
 	})
 }
 
-func TestAccountEndpoints(t *testing.T) {
+func TestAccountEndpoints(t *testing.T) { testAccountEndpoints(t, newServer) }
+
+func testAccountEndpoints(t *testing.T, newServer serverFn) {
 	srv, _ := newServer(t, nil)
 	admin, citra := newClient(t, srv), newClient(t, srv)
 	admin.login("admin@belio.test")

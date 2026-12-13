@@ -128,6 +128,37 @@ erDiagram
     String rejectionReason
     DateTime submittedAt
     DateTime reviewedAt
+    String storeName
+    String ownerName
+    String phone
+    String idType
+    String reason
+    String idDocumentId
+    String storeDocumentId
+  }
+  VerificationDocument {
+    String id PK
+    String sellerId
+    String contentType
+    Bytes data
+    DateTime createdAt
+  }
+  ChatMessage {
+    String id PK
+    String buyerId
+    String sellerId
+    String senderId
+    String body
+    DateTime readAt
+    DateTime createdAt
+  }
+  UploadedImage {
+    String id PK
+    String ownerId
+    String purpose
+    String contentType
+    Bytes data
+    DateTime createdAt
   }
   Community {
     String id PK
@@ -183,7 +214,10 @@ erDiagram
 | Promotion | id, listingId, sellerId, smallSeller, startsAt, endsAt, status |
 | PromotionSetting | id, totalSlots, smallSellerSharePercent, updatedAt |
 | Preference | userId, personalizationEnabled, promoNotificationFrequency, updatedAt |
-| SellerVerification | id, sellerId, status, evidenceUrl, reviewedBy, rejectionReason, submittedAt, reviewedAt |
+| SellerVerification | id, sellerId, status, evidenceUrl, reviewedBy, rejectionReason, submittedAt, reviewedAt, storeName, ownerName, phone, idType, reason, idDocumentId, storeDocumentId |
+| VerificationDocument | id, sellerId, contentType, data, createdAt |
+| ChatMessage | id, buyerId, sellerId, senderId, body, readAt, createdAt |
+| UploadedImage | id, ownerId, purpose, contentType, data, createdAt |
 | Community | id, name, location, createdAt |
 | CommunityDomain | id, communityId, emailDomain |
 | Membership | id, userId, communityId, joinedAt |

@@ -5,6 +5,7 @@
 package promotion
 
 import (
+	"database/sql"
 	"math"
 	"sync"
 	"time"
@@ -57,6 +58,7 @@ type Options struct {
 type Store struct {
 	mu      sync.Mutex
 	now     func() time.Time
+	db      *sql.DB
 	setting Setting
 	promos  []*Promotion
 	prefs   map[string]*Preferences
@@ -101,6 +103,9 @@ func (s *Store) Apply(seller, listing string, durationDays int, isSmallSeller bo
 	if durationDays < 1 {
 		return "", errs.New(errs.Invalid, "durationDays minimal 1")
 	}
+	if s.db != nil {
+		return s.applyDB(seller, listing, durationDays, isSmallSeller)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	act := s.active()
@@ -131,6 +136,9 @@ func (s *Store) Apply(seller, listing string, durationDays int, isSmallSeller bo
 }
 
 func (s *Store) ListBySeller(seller string) []Promotion {
+	if s.db != nil {
+		return s.listBySellerDB(seller)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []Promotion{}
@@ -144,6 +152,9 @@ func (s *Store) ListBySeller(seller string) []Promotion {
 
 // Cancel: requires promosi ada, milik penjual, dan masih ACTIVE.
 func (s *Store) Cancel(promotionID, seller string) error {
+	if s.db != nil {
+		return s.cancelDB(promotionID, seller)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, p := range s.promos {
@@ -163,6 +174,10 @@ func (s *Store) Cancel(promotionID, seller string) error {
 }
 
 func (s *Store) CancelForListing(listing string) {
+	if s.db != nil {
+		s.cancelForListingDB(listing)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, p := range s.active() {
@@ -174,6 +189,9 @@ func (s *Store) CancelForListing(listing string) {
 
 // ExpireDue: mengubah promosi ACTIVE yang sudah lewat masa berlaku menjadi EXPIRED.
 func (s *Store) ExpireDue() int {
+	if s.db != nil {
+		return s.expireDueDB()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n, c := s.now(), 0
@@ -191,6 +209,9 @@ func (s *Store) SetSmallSellerShare(percent int) error {
 	if percent < 0 || percent > 100 {
 		return errs.New(errs.Invalid, "percent harus 0 sampai 100")
 	}
+	if s.db != nil {
+		return s.setSettingDB("smallSellerSharePercent", percent)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.setting.SmallSellerSharePercent, s.setting.UpdatedAt = percent, s.now()
@@ -202,21 +223,37 @@ func (s *Store) SetTotalSlots(slots int) error {
 	if slots < 0 {
 		return errs.New(errs.Invalid, "slots minimal 0")
 	}
+	if s.db != nil {
+		return s.setSettingDB("totalSlots", slots)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.setting.TotalSlots, s.setting.UpdatedAt = slots, s.now()
 	return nil
 }
 
-func (s *Store) GetSetting() Setting { s.mu.Lock(); defer s.mu.Unlock(); return s.setting }
+func (s *Store) GetSetting() Setting {
+	if s.db != nil {
+		return s.getSettingDB()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.setting
+}
 
 func (s *Store) IsPromoted(listing string) bool {
+	if s.db != nil {
+		return len(s.promotedAmongDB([]string{listing})) > 0
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.promoted(listing)
 }
 
 func (s *Store) PromotedAmong(listings []string) []string {
+	if s.db != nil {
+		return s.promotedAmongDB(listings)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []string{}
@@ -240,6 +277,9 @@ func (s *Store) needPrefs(user string) (*Preferences, error) {
 
 // InitializePreferences: requires belum ada. Default: opt-out (personalisasi mati, notifikasi OFF).
 func (s *Store) InitializePreferences(user string) error {
+	if s.db != nil {
+		return s.initPrefsDB(user)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.prefs[user] != nil {
@@ -251,6 +291,9 @@ func (s *Store) InitializePreferences(user string) error {
 
 // SetPersonalization: requires preferensi ada.
 func (s *Store) SetPersonalization(user string, enabled bool) error {
+	if s.db != nil {
+		return s.setPersonalizationDB(user, enabled)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, err := s.needPrefs(user)
@@ -263,6 +306,9 @@ func (s *Store) SetPersonalization(user string, enabled bool) error {
 
 // SetNotificationFrequency: requires preferensi ada dan frekuensi valid.
 func (s *Store) SetNotificationFrequency(user string, f Frequency) error {
+	if s.db != nil {
+		return s.setFrequencyDB(user, f)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, err := s.needPrefs(user)
@@ -278,6 +324,9 @@ func (s *Store) SetNotificationFrequency(user string, f Frequency) error {
 
 // GetPreferences: requires preferensi ada.
 func (s *Store) GetPreferences(user string) (Preferences, error) {
+	if s.db != nil {
+		return s.getPrefsDB(user)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, err := s.needPrefs(user)
@@ -288,6 +337,10 @@ func (s *Store) GetPreferences(user string) (Preferences, error) {
 }
 
 func (s *Store) RemovePreferences(user string) {
+	if s.db != nil {
+		s.removePrefsDB(user)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.prefs, user)

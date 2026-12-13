@@ -1,96 +1,124 @@
-﻿# Beli-O
+# Beli-O
 
-Marketplace komunitas kampus. Next.js (App Router) + TypeScript, PostgreSQL + Prisma, Zod, Vitest, Playwright.
+Marketplace komunitas kampus. Monorepo dengan dua bagian yang dipisahkan tegas:
 
-## Pembagian kerja
+- **`backend/`** — REST API Go (`net/http` + chi), PostgreSQL, migrasi goose, sqlc. Semua aturan bisnis dan seluruh akses basis data ada di sini.
+- **`frontend/`** — Next.js (App Router) + TypeScript. Hanya presentasi: tidak punya akses basis data, semua data lewat `/api/v1` ke API Go.
 
-Kode dibagi menjadi 5 bagian dengan pemilik tunggal per berkas. Baca `docs/pembagian-tugas.md` (tabel bagian, peta berkas, alur git, definition of done) dan `.github/CODEOWNERS`.
+```
+Peramban ──► Next.js (:3000) ──/api/v1/*──► API Go (:8080) ──► PostgreSQL
+                  (rewrite di next.config.ts; cookie sesi HttpOnly milik API Go berlaku di origin Next.js)
+```
 
-## Mulai
+## Mulai cepat (Docker)
 
 ```bash
-cp .env.example .env      # isi DATABASE_URL dan AUTH_SECRET
+docker compose up --build
+```
+
+Urutannya: `db` → `api` (menerapkan migrasi goose, lalu start) → `seed` (data demo, aman diulang) dan `app`. Buka http://localhost:3000.
+
+Akun demo (kata sandi `SEED_PASSWORD`, bawaan lokal `demo-lokal-12345`, ubah lewat `SEED_PASSWORD=... docker compose up`):
+
+| Peran | Email |
+|---|---|
+| Admin | `admin@belio.test` |
+| Penjual | `sari@kampus.ac.id`, `rudi@kampus.ac.id` |
+| Pembeli | `bima@kampus.ac.id`, `citra@kampus.ac.id` |
+
+Email verifikasi belum dikirim; pada mode demo (`EXPOSE_VERIFICATION_TOKEN=true`) halaman daftar menampilkan tombol "Verifikasi sekarang".
+
+## Pengembangan tanpa Docker
+
+```bash
+# Terminal 1: API Go (butuh PostgreSQL; salin backend/.env.example dan isi)
+cd backend
+goose -dir migrations postgres "$DATABASE_URL" up
+SEED_PASSWORD='kata-sandi-demo' go run ./cmd/seed     # sekali saja, aman diulang
+go run ./cmd/api
+
+# Terminal 2: frontend
+cd frontend
+cp .env.example .env        # API_URL=http://localhost:8080
 npm install
-npx prisma migrate deploy  # terapkan prisma/migrations (tabel dibuat)
-npm run db:seed            # data demo (opsional)
 npm run dev
 ```
+
+## Struktur
+
+| Jalur | Isi |
+|---|---|
+| `backend/cmd/api`, `backend/cmd/seed` | Biner API dan seed data demo |
+| `backend/internal/concepts/<nama>` | 9 concept (authentication, community, product, cart, order, promotion, review, sellerverification, notification); concept tidak saling impor |
+| `backend/internal/syncs` | Satu-satunya tempat concept digabung, termasuk transaksi checkout dan pembatalan |
+| `backend/internal/api` | Rute HTTP, validasi, sesi, CSRF, batas laju |
+| `backend/internal/db`, `internal/db/queries` | SQL (sqlc) dan kode hasil generate |
+| `backend/migrations` | Migrasi goose |
+| `frontend/src/app`, `src/components`, `src/lib` | Halaman, komponen, klien API (`client-api.ts`), i18n |
+| `frontend/tests/e2e` | Playwright |
+| `docs/` | Dokumen rancangan, API, tes, deployment |
 
 ## Perintah
 
 | Perintah | Fungsi |
 |---|---|
-| `npm run lint` | ESLint, termasuk aturan: concept tidak boleh mengimpor concept lain |
-| `npm run typecheck` | TypeScript |
-| `npm run test:cov` | Vitest dengan coverage (ambang 60% untuk M3, naikkan ke 80% untuk M6) |
-| `npm run e2e` | Playwright |
-
-## Struktur
-
-`src/concepts/<nama>` (satu folder per concept), `src/syncs` (satu sync satu fungsi), `src/app` (halaman dan route handler), `src/lib`, `prisma/`.
-
-## Basis data
-
-```bash
-npx prisma generate            # buat klien ke src/generated/prisma (juga jalan di postinstall)
-npx prisma migrate dev --name <deskripsi>   # hanya saat mengubah schema.prisma; commit folder migrasi baru
-```
-
-Aplikasi memakai Prisma 7 dengan adaptor `pg`. Penyimpanan Prisma ada di `src/persistence/prisma.ts`; `src/lib/db.ts` menyediakan `getApp()` (baca) dan `inTransaction(fn)` (tulis atomik untuk S11 sampai S13).
-
-Tes penyimpanan Prisma butuh Postgres kosong dan **mengosongkan semua tabelnya**. Isi `DATABASE_URL_TEST` (basis data terpisah) lalu jalankan `npm test`. Tanpa variabel itu, tes tersebut dilewati.
-
-## Status
-
-- **Concept (10) dan sync (37, S33 sampai S37 untuk notifikasi pesanan dan pembayaran; termasuk S30 `sellerStats`, S31 dan S32 untuk ulasan dan balasan penjual):** selesai, lihat `src/concepts` dan `src/syncs` (cascade di `cascades.ts`, sync permintaan di `requests.ts`, perakitan di `app.ts`).
-- **Penyimpanan:** memori (untuk tes cepat) dan Prisma. Skenario sync yang sama lolos di keduanya (47 tes), termasuk rollback transaksi, dijalankan pada PostgreSQL 16 sungguhan.
-- **API (57 baris di `docs/api-table.md`):** `src/api/routes.ts` berisi definisi rute (Zod, peran, pemanggilan sync atau aksi concept), `src/api/core.ts` berisi pembungkus (validasi 400, 401/403, pemetaan error, batas laju 429), dan `src/app/api/**/route.ts` hanya 3 baris per berkas. Login memakai Auth.js (Credentials) yang membungkus `Authentication.login`; token sesi concept disimpan di JWT. Pesanan dan pembatalan berjalan dalam transaksi.
-- **Tes API:** 5 tes (perjalanan B9 lewat 47 rute, validasi, peran, batas laju). Sudah dicoba juga pada server `next start` sungguhan dengan Postgres: register, verifikasi, login Auth.js, baca keranjang dan preferensi, hapus akun.
-- **UI:** 14 halaman sesuai wireframe (Login, Register, Home, Catalog, Product Detail, Cart, Checkout, My Orders, Privacy Settings, Seller Dashboard, Product Form, My Promotions, Admin Reports, Verification and Moderation). Gaya di `src/app/globals.css` mengikuti `docs/style-guide.md`. Tiap halaman punya keadaan loading, kosong, dan error. Menu berubah menurut peran, dan halaman dijaga di server (`requireRole`). Tangkapan layar di `docs/ui-screenshots/`.
-- **Kualitas UI:** axe-core tanpa pelanggaran WCAG A dan AA pada 20 tampilan; Lighthouse Home 99/100, Catalog 98/98, Login 99/100 (performa/aksesibilitas, lihat `docs/lighthouse/skor.md`); 5 tes Playwright lolos.
-- **Data demo:** `npm run db:seed` membuat komunitas "Kampus Demo", titik temu, 8 produk, dan akun: `admin@belio.test` / `admin12345`; `bima@kampus.ac.id` (pembeli), `sari@kampus.ac.id` (penjual terverifikasi), `andi@gmail.com` (penjual) dengan password `demo12345`. Jangan dipakai di produksi.
-- **Terakhir dijalankan (24 Nov 2026, build produksi, Postgres 16 dari migrasi):** 55 tes unit/integrasi lulus (termasuk tes penyimpanan Prisma), 5 tes Playwright lulus (termasuk axe pada halaman publik), `eslint` 0 error.
-- **Catatan kualitas:** angka axe dan Lighthouse di atas diukur sebelum penyegaran tampilan, tema gelap, dan dua bahasa. Ukur ulang sebelum dilaporkan, dan jalankan ulang tes Playwright.
-- **Fitur tambahan UI:** bintang rating yang bisa diklik, dashboard penjual dengan penghasilan dan rating, menu avatar dan halaman `/account` (edit nama, ubah password), dua bahasa (ID/EN), tema terang/gelap, dan tata letak ponsel (bilah tab bawah).
-- **Lighthouse (build produksi, seluler, 15 halaman, lihat `docs/lighthouse/skor.md`):** performa 93ÔÇô100 dan aksesibilitas 98ÔÇô100 pada semua halaman. Jangan ukur pada `npm run dev` (skor performa jauh lebih rendah) atau pada halaman yang dialihkan ke login.
-- **Skema berubah:** `Review.reply` dan `repliedAt` ditambahkan. Folder `prisma/migrations` sudah memuatnya. Jalankan `npx prisma migrate deploy` setelah mengganti kode.
-- **Belum ada:** pengukuran Lighthouse pada aplikasi yang sudah di-deploy, prototipe Figma Part D.
-- **Variabel lingkungan:** `DATABASE_URL`, `AUTH_SECRET`, `APP_URL`, `CRON_SECRET` (lihat `.env.example`). Email verifikasi sementara dicetak ke log server (`src/lib/mailer.ts`).
-- **Migrasi:** `prisma/migrations/20261124000000_init` dibuat dengan `scripts/schema-to-migration.py` (engine Prisma tidak bisa diunduh di lingkungan pembuat) dan diuji terhadap Postgres 16. Bila `npm run db:check` atau CI melaporkan selisih dengan `schema.prisma`, hapus folder `prisma/migrations` dan jalankan `npx prisma migrate dev --name init` di komputer Anda, lalu commit hasilnya.
-- **CI:** `.github/workflows/ci.yml` (lint, tipe, tes dengan cakupan, `db:check`, build, e2e Playwright dengan axe, audit). Belum pernah dijalankan di GitHub.
-- **Deployment:** lihat `docs/deployment.md` (Vercel + Neon, `vercel.json` sudah disiapkan). URL produksi: _belum ada_.
-- **Penyimpangan kecil dari B4:** `listSearchFilter` memakai satu objek argumen; `Authentication.createAdmin` ditambahkan untuk seed dan tes (bukan aksi B4); `Order.quote` bersifat async.
-
-## Menjalankan dengan Docker
-
-```bash
-docker compose up --build            # aplikasi di http://localhost:3000, Postgres 16 di port 5432
-docker compose exec app npm run db:seed   # data demo (sekali saja)
-```
+| `cd backend && go vet ./... && go test -p 1 -race ./...` | Tes backend (tes PostgreSQL dilewati tanpa `DATABASE_URL_TEST`) |
+| `cd backend && sqlc generate` | Hasilkan kode dari `internal/db/queries` dan migrasi |
+| `cd backend && sh scripts/check-concept-tests.sh` | Periksa jumlah dan penamaan tes per concept |
+| `cd frontend && npm run lint` | ESLint; melarang mengimpor Prisma, `pg`, next-auth |
+| `cd frontend && npm run typecheck` | TypeScript |
+| `cd frontend && npm run test:cov` | Vitest (`src/lib`) dengan cakupan |
+| `cd frontend && npm run e2e` | Playwright; butuh tumpukan penuh berjalan (`docker compose up`) dan data seed |
 
 ## Variabel lingkungan
 
-Salin `.env.example` ke `.env`. Variabel yang dipakai: `DATABASE_URL`, `AUTH_SECRET`, `APP_URL`, `CRON_SECRET`, opsional `DIRECT_URL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`, dan `BLOB_READ_WRITE_TOKEN` (unggah gambar produk, store Vercel Blob dengan akses Public).
+- **API Go** (`backend/.env.example`): `DATABASE_URL`, `FRONTEND_ORIGIN`, `COOKIE_SECURE`, `COOKIE_SAMESITE`, `TRUST_PROXY`, `EXPOSE_VERIFICATION_TOKEN`, `RUN_MIGRATIONS`, `AUTH_PER_MINUTE`, `PORT`. `SEED_PASSWORD` hanya dibaca oleh `cmd/seed`.
+- **Frontend** (`frontend/.env.example`): `API_URL`, dibaca saat build.
 
-## Menjalankan tes
+Panduan lengkap produksi ada di `docs/deployment.md`.
+
+## Tes
+
+- **Unit concept:** tiap concept punya minimal 5 fungsi tes dengan subtes `requires_...` dan `effects_...`, dijaga `scripts/check-concept-tests.sh`.
+- **Integrasi:** tes `internal/syncs` dan `internal/api/api_postgres_test.go` berjalan di atas PostgreSQL asli dengan migrasi goose. Set `DATABASE_URL_TEST` ke basis data khusus tes (namanya wajib memuat `test`; tes **menghapus skema `public`**):
+
+  ```bash
+  cd backend
+  DATABASE_URL_TEST='postgres://postgres:postgres@localhost:5432/belio_test?sslmode=disable' go test -p 1 -race ./...
+  ```
+
+  `-p 1` wajib karena paket `api` dan `syncs` memakai basis data yang sama.
+- **E2E:** Playwright berjalan terhadap Next.js yang meneruskan ke API Go. CI menjalankannya lewat `docker compose` (`.github/workflows/compose.yml`).
+- Rencana tes dan pemetaan ke persyaratan: `docs/test-plan.md`.
+
+### Ringkasan cakupan
+
+Angka terbaru dihasilkan CI pada setiap push dan tampil di **ringkasan job** (tab *Summary* pada run GitHub Actions); berkas mentahnya diunggah sebagai artifact `backend-coverage` dan `coverage`. Ambang backend 80% total (CI gagal di bawahnya). Untuk menghitung secara lokal:
 
 ```bash
-npm run typecheck && npm run lint
-npm run test:cov    # tes unit dan integrasi dengan cakupan
-npm run e2e         # Playwright (butuh server berjalan dan data seed)
+cd backend
+DATABASE_URL_TEST=... go test -p 1 -coverpkg=./internal/concepts/...,./internal/syncs/...,./internal/api/... -coverprofile=cover.out ./internal/...
+go tool cover -func=cover.out | tail -1     # total
+sh scripts/coverage-summary.sh              # per paket, format Markdown
+cd ../frontend && npm run test:cov          # cakupan src/lib
 ```
+
+## CI
+
+| Workflow | Isi |
+|---|---|
+| `backend.yml` | golangci-lint, `sqlc diff`, `go vet`, uji migrasi (up, down, up), pemeriksaan tes per concept, `go test -race` dengan cakupan 80%, build image, `govulncheck` |
+| `ci.yml` | Frontend: lint, tipe, Vitest, build, `npm audit` |
+| `compose.yml` | `docker compose up`, uji asap, lalu Playwright terhadap tumpukan penuh |
 
 ## Dokumen
 
-Semua dokumen ada di `docs/`: `api-table.md`, `permission-table.md`, `architecture.md`, `style-guide.md`, `test-plan.md`, `deployment.md`, `design-change-log.md`, `weekly.md`, `ai-log.md`, `openapi.json`, `erd.md`, `lighthouse/skor.md`, `usability/`, `ai-use-report.md`, dan `persetujuan-dosen.md`.
+Di `docs/`: `api-table.md`, `permission-table.md`, `architecture.md`, `concepts-8.md`, `table-concept-map.md`, `style-guide.md`, `test-plan.md`, `deployment.md`, `design-change-log.md`, `openapi.json`, `erd.md`, `lighthouse/`, `usability/`, `pembagian-tugas.md`, `ai-log.md`, `ai-use-report.md`.
 
-## Ringkasan cakupan tes
-
-_Tempel keluaran `npm run test:cov` dan `go tool cover -func=cover.out | tail -1` terbaru di sini sebelum pengumpulan (C8)._
+> Beberapa dokumen perancangan lama (`architecture.md`, `table-concept-map.md`, `pembagian-tugas.md`, `erd.md`) ditulis saat aplikasi masih Next.js + Prisma dan menyebut `src/concepts`, `prisma/`. Isi concept dan aturan bisnisnya masih berlaku, tetapi lokasi kode dan skemanya sekarang di `backend/` (lihat tabel struktur di atas dan `backend/migrations`).
 
 ## Tautan dan tim
 
-- URL aplikasi: https://beli-o.vercel.app
-- URL API: https://beli-o.vercel.app/api (saat ini satu deployment dengan frontend; akan menjadi URL layanan Go setelah migrasi)
-- Health check: `/api/health`
-- Anggota dan peran: lihat `pembagian-tugas.md`
+- Aplikasi (frontend): https://beli-o.vercel.app
+- API Go: diisi setelah layanan dideploy (lihat `docs/deployment.md`); health check `GET /healthz`
+- Anggota dan peran: `docs/pembagian-tugas.md`

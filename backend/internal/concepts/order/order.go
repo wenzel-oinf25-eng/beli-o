@@ -28,6 +28,7 @@ const (
 	COD         PaymentMethod = "COD"
 	TransferSim PaymentMethod = "TRANSFER_SIM"
 	QRISSim     PaymentMethod = "QRIS_SIM"
+	PaylaterSim PaymentMethod = "PAYLATER_SIM"
 )
 
 // PaymentStatus: Unpaid belum dibayar; Reported pembeli melapor sudah bayar;
@@ -187,7 +188,7 @@ func validatePlace(buyer, seller string, items []Line, ht HandoverType, pm Payme
 	if buyer == seller {
 		return Totals{}, errs.New(errs.Invalid, "Pembeli tidak boleh sama dengan penjual")
 	}
-	if pm != COD && pm != TransferSim && pm != QRISSim {
+	if pm != COD && pm != TransferSim && pm != QRISSim && pm != PaylaterSim {
 		return Totals{}, errs.New(errs.Invalid, "paymentMethod tidak valid")
 	}
 	if ht != MeetingPoint && ht != Address {

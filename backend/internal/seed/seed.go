@@ -26,7 +26,7 @@ func Demo(app *syncs.App, password string) error {
 		}
 	}
 	cats := map[string]string{}
-	for _, n := range []string{"Buku", "Elektronik", "Fashion", "Perlengkapan Kos"} {
+	for _, n := range []string{"Buku", "Elektronik", "Fesyen", "Perlengkapan kos"} {
 		cats[n] = c.Product.AddCategory(n)
 	}
 	c.Auth.CreateAdmin("Admin Beli-O", "admin@belio.test", password)
@@ -56,9 +56,9 @@ func Demo(app *syncs.App, password string) error {
 	}{
 		{sari, product.Input{Title: "Kalkulus Edisi 9", Description: "Buku kuliah, kondisi bagus, sedikit coretan.", PriceIDR: 85000, Stock: 3, CategoryIDs: []string{cats["Buku"]}}},
 		{sari, product.Input{Title: "Kalkulator Ilmiah", Description: "Casio fx-991, baterai baru.", PriceIDR: 120000, Stock: 2, CategoryIDs: []string{cats["Elektronik"]}}},
-		{sari, product.Input{Title: "Lampu Belajar LED", Description: "Bisa diatur terang, kabel 1,5 m.", PriceIDR: 45000, Stock: 5, CategoryIDs: []string{cats["Elektronik"], cats["Perlengkapan Kos"]}}},
-		{rudi, product.Input{Title: "Jaket Almamater L", Description: "Dipakai satu semester.", PriceIDR: 95000, Stock: 1, CategoryIDs: []string{cats["Fashion"]}}},
-		{rudi, product.Input{Title: "Rak Buku Lipat", Description: "Kayu ringan, muat di kamar kos.", PriceIDR: 70000, Stock: 2, CategoryIDs: []string{cats["Perlengkapan Kos"]}}},
+		{sari, product.Input{Title: "Lampu Belajar LED", Description: "Bisa diatur terang, kabel 1,5 m.", PriceIDR: 45000, Stock: 5, CategoryIDs: []string{cats["Elektronik"], cats["Perlengkapan kos"]}}},
+		{rudi, product.Input{Title: "Jaket Almamater L", Description: "Dipakai satu semester.", PriceIDR: 95000, Stock: 1, CategoryIDs: []string{cats["Fesyen"]}}},
+		{rudi, product.Input{Title: "Rak Buku Lipat", Description: "Kayu ringan, muat di kamar kos.", PriceIDR: 70000, Stock: 2, CategoryIDs: []string{cats["Perlengkapan kos"]}}},
 		{rudi, product.Input{Title: "Fisika Dasar Jilid 1", Description: "Lengkap dengan kunci soal.", PriceIDR: 60000, Stock: 4, CategoryIDs: []string{cats["Buku"]}}},
 	}
 	for _, it := range items {

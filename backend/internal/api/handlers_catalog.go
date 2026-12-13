@@ -47,8 +47,20 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request) error {
 		promoted[id] = true
 	}
 	out := make([]productDTO, len(res.Products))
+	infos := map[string]*syncs.SellerInfo{}
 	for i, p := range res.Products {
 		out[i] = toProduct(p, promoted[p.ID])
+		if _, seen := infos[p.Seller]; !seen {
+			if info, ok := s.app.SellerInfoOf(p.Seller); ok {
+				infos[p.Seller] = &info
+			} else {
+				infos[p.Seller] = nil
+			}
+		}
+		if info := infos[p.Seller]; info != nil {
+			out[i].SellerName, out[i].SellerRating = info.Name, &ratingDTO{info.Rating.Avg, info.Rating.Count}
+		}
+		out[i].Campus = s.campusOf(p.Seller)
 	}
 	list(w, out, page, size, -1)
 	return nil
@@ -69,7 +81,17 @@ func (s *Server) getProduct(w http.ResponseWriter, r *http.Request) error {
 			return errs.New(errs.NotFound, "Produk tidak ada")
 		}
 	}
-	ok(w, toProduct(p, s.app.C.Promotion.IsPromoted(id)))
+	d := toProduct(p, s.app.C.Promotion.IsPromoted(id))
+	d.Campus = s.campusOf(p.Seller)
+	ok(w, d)
+	return nil
+}
+
+// campusOf: komunitas pertama penjual (kampusnya), atau nil bila belum bergabung.
+func (s *Server) campusOf(seller string) *campusDTO {
+	if cs := s.app.C.Community.CommunityOf(seller); len(cs) > 0 {
+		return &campusDTO{cs[0].Name, cs[0].Location}
+	}
 	return nil
 }
 

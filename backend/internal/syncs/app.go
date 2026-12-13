@@ -8,13 +8,16 @@ import (
 
 	"belio/internal/concepts/authentication"
 	"belio/internal/concepts/cart"
+	"belio/internal/concepts/chat"
 	"belio/internal/concepts/community"
 	"belio/internal/concepts/notification"
 	"belio/internal/concepts/order"
+	"belio/internal/concepts/paymentchannel"
 	"belio/internal/concepts/product"
 	"belio/internal/concepts/promotion"
 	"belio/internal/concepts/review"
 	"belio/internal/concepts/sellerverification"
+	"belio/internal/concepts/upload"
 	"belio/internal/errs"
 )
 
@@ -25,12 +28,15 @@ type Concepts struct {
 
 	Auth         *authentication.Store
 	Cart         *cart.Cart
+	Chat         *chat.Store
 	Community    *community.Store
 	Notification *notification.Store
 	Order        *order.Order
+	Payment      *paymentchannel.Store
 	Product      *product.Product
 	Promotion    *promotion.Store
 	Review       *review.Store
+	Upload       *upload.Store
 	Verification *sellerverification.Store
 }
 
@@ -39,12 +45,15 @@ func NewConcepts(now func() time.Time) *Concepts {
 	return &Concepts{
 		Auth:         authentication.New(authentication.Options{Now: now}),
 		Cart:         cart.New(now),
+		Chat:         chat.New(now),
 		Community:    community.New(now),
 		Notification: notification.New(now),
 		Order:        order.New(now),
+		Payment:      paymentchannel.New(),
 		Product:      product.New(now),
 		Promotion:    promotion.New(promotion.Options{Now: now}),
 		Review:       review.New(now),
+		Upload:       upload.New(now),
 		Verification: sellerverification.New(now),
 	}
 }

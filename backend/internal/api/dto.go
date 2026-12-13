@@ -35,6 +35,18 @@ type productDTO struct {
 	CreatedAt   time.Time `json:"createdAt"`
 
 	TakedownReason string `json:"takedownReason,omitempty"`
+
+	// Hanya diisi di katalog (GET /products): nama penjual dan rating toko.
+	SellerName   string     `json:"sellerName,omitempty"`
+	SellerRating *ratingDTO `json:"sellerRating,omitempty"`
+
+	// Kampus (komunitas pertama) penjual; null bila belum bergabung. Diisi di katalog dan detail produk.
+	Campus *campusDTO `json:"campus"`
+}
+
+type campusDTO struct {
+	Name     string `json:"name"`
+	Location string `json:"location"`
 }
 
 func toProduct(p product.Row, promoted bool) productDTO {
@@ -42,7 +54,7 @@ func toProduct(p product.Row, promoted bool) productDTO {
 	if cats == nil {
 		cats = []string{}
 	}
-	return productDTO{p.ID, p.Seller, p.Title, p.Description, p.PriceIDR, p.Stock, p.ImageURL, string(p.Status), cats, promoted, p.CreatedAt, p.TakedownReason}
+	return productDTO{p.ID, p.Seller, p.Title, p.Description, p.PriceIDR, p.Stock, p.ImageURL, string(p.Status), cats, promoted, p.CreatedAt, p.TakedownReason, "", nil, nil}
 }
 
 type orderItemDTO struct {
@@ -54,22 +66,23 @@ type orderItemDTO struct {
 }
 
 type orderDTO struct {
-	ID             string         `json:"id"`
-	BuyerID        string         `json:"buyerId"`
-	SellerID       string         `json:"sellerId"`
-	Status         string         `json:"status"`
-	HandoverType   string         `json:"handoverType"`
-	HandoverPoint  string         `json:"handoverPointId,omitempty"`
-	Address        string         `json:"address,omitempty"`
-	Note           string         `json:"note,omitempty"`
-	PaymentMethod  string         `json:"paymentMethod"`
-	PaymentStatus  string         `json:"paymentStatus"`
-	SubtotalIDR    int            `json:"subtotalIdr"`
-	ServiceFeeIDR  int            `json:"serviceFeeIdr"`
-	DeliveryFeeIDR int            `json:"deliveryFeeIdr"`
-	TotalIDR       int            `json:"totalIdr"`
-	PlacedAt       time.Time      `json:"placedAt"`
-	Items          []orderItemDTO `json:"items,omitempty"`
+	ID              string         `json:"id"`
+	BuyerID         string         `json:"buyerId"`
+	SellerID        string         `json:"sellerId"`
+	Status          string         `json:"status"`
+	HandoverType    string         `json:"handoverType"`
+	HandoverPoint   string         `json:"handoverPointId,omitempty"`
+	Address         string         `json:"address,omitempty"`
+	Note            string         `json:"note,omitempty"`
+	PaymentMethod   string         `json:"paymentMethod"`
+	PaymentProvider string         `json:"paymentProvider,omitempty"`
+	PaymentStatus   string         `json:"paymentStatus"`
+	SubtotalIDR     int            `json:"subtotalIdr"`
+	ServiceFeeIDR   int            `json:"serviceFeeIdr"`
+	DeliveryFeeIDR  int            `json:"deliveryFeeIdr"`
+	TotalIDR        int            `json:"totalIdr"`
+	PlacedAt        time.Time      `json:"placedAt"`
+	Items           []orderItemDTO `json:"items,omitempty"`
 }
 
 func toOrder(o order.Row) orderDTO {
@@ -134,10 +147,42 @@ type verificationDTO struct {
 	RejectionReason string     `json:"rejectionReason,omitempty"`
 	SubmittedAt     time.Time  `json:"submittedAt"`
 	ReviewedAt      *time.Time `json:"reviewedAt,omitempty"`
+
+	// Isian form dan data penjual (kosong pada pengajuan lama yang hanya berisi tautan).
+	StoreName     string     `json:"storeName,omitempty"`
+	OwnerName     string     `json:"ownerName,omitempty"`
+	Phone         string     `json:"phone,omitempty"`
+	IDType        string     `json:"idType,omitempty"`
+	Reason        string     `json:"reason,omitempty"`
+	NIK           string     `json:"nik,omitempty"` // hanya muncul di daftar admin
+	Category      string     `json:"category,omitempty"`
+	ShopDesc      string     `json:"shopDesc,omitempty"`
+	IDPhotoURL    string     `json:"idPhotoUrl,omitempty"`
+	StorePhotoURL string     `json:"storePhotoUrl,omitempty"`
+	SellerName    string     `json:"sellerName,omitempty"`
+	SellerEmail   string     `json:"sellerEmail,omitempty"`
+	ProductCount  *int       `json:"productCount,omitempty"`
+	StoreRating   *ratingDTO `json:"storeRating,omitempty"`
 }
 
 func toVerification(v sellerverification.Request) verificationDTO {
-	return verificationDTO{v.ID, v.Seller, string(v.Status), v.EvidenceURL, v.RejectionReason, v.SubmittedAt, v.ReviewedAt}
+	d := verificationDTO{ID: v.ID, SellerID: v.Seller, Status: string(v.Status), EvidenceURL: v.EvidenceURL, RejectionReason: v.RejectionReason,
+		SubmittedAt: v.SubmittedAt, ReviewedAt: v.ReviewedAt, StoreName: v.StoreName, OwnerName: v.OwnerName, Phone: v.Phone, IDType: v.IDType, Reason: v.Reason, NIK: v.NIK, Category: v.Category, ShopDesc: v.ShopDesc}
+	if v.IDDocument != "" {
+		d.IDPhotoURL = sellerverification.DocumentPath + v.IDDocument
+	}
+	if v.StoreDocument != "" {
+		d.StorePhotoURL = sellerverification.DocumentPath + v.StoreDocument
+	}
+	return d
+}
+
+func toVerificationView(v syncs.VerificationView) verificationDTO {
+	d := toVerification(v.Request)
+	n := v.ProductCount
+	d.SellerName, d.SellerEmail, d.ProductCount = v.SellerName, v.SellerEmail, &n
+	d.StoreRating = &ratingDTO{v.StoreRating.Avg, v.StoreRating.Count}
+	return d
 }
 
 type ratingDTO struct {

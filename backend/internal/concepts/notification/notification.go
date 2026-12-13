@@ -2,11 +2,13 @@
 package notification
 
 import (
+	"database/sql"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	dbq "belio/internal/db"
 	"belio/internal/errs"
 	"belio/internal/id"
 )
@@ -34,6 +36,8 @@ type Notification struct {
 type Store struct {
 	mu   sync.Mutex
 	now  func() time.Time
+	db   *sql.DB
+	q    *dbq.Queries
 	rows []*Notification
 }
 
@@ -59,6 +63,9 @@ func (s *Store) Notify(user string, kind Kind, orderID string) (string, error) {
 	if strings.TrimSpace(user) == "" {
 		return "", errs.New(errs.Invalid, "user wajib")
 	}
+	if s.db != nil {
+		return s.notifyDB(user, kind, orderID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n := &Notification{ID: id.New(), User: user, Kind: kind, OrderID: orderID, CreatedAt: s.now()}
@@ -70,6 +77,9 @@ func (s *Store) Notify(user string, kind Kind, orderID string) (string, error) {
 func (s *Store) List(user string, limit int) []Notification {
 	if limit <= 0 {
 		limit = 30
+	}
+	if s.db != nil {
+		return s.listDB(user, limit)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -86,6 +96,9 @@ func (s *Store) List(user string, limit int) []Notification {
 }
 
 func (s *Store) UnreadCount(user string) int {
+	if s.db != nil {
+		return s.unreadCountDB(user)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n := 0
@@ -99,6 +112,9 @@ func (s *Store) UnreadCount(user string) int {
 
 // MarkRead: requires notifikasi ada dan milik pengguna.
 func (s *Store) MarkRead(notificationID, user string) error {
+	if s.db != nil {
+		return s.markReadDB(notificationID, user)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, n := range s.rows {
@@ -114,6 +130,10 @@ func (s *Store) MarkRead(notificationID, user string) error {
 }
 
 func (s *Store) MarkAllRead(user string) {
+	if s.db != nil {
+		s.markAllReadDB(user)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t := s.now()
@@ -126,6 +146,10 @@ func (s *Store) MarkAllRead(user string) {
 }
 
 func (s *Store) RemoveByUser(user string) {
+	if s.db != nil {
+		s.removeByUserDB(user)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.rows[:0]

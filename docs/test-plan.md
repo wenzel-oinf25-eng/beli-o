@@ -101,7 +101,9 @@ Belum otomatis, perlu ditambahkan ke Playwright: (1) klik bintang ke-4 pada form
 
 ## 4. Cakupan dan CI
 
-- `vitest --coverage` dengan ambang di `vitest.config.ts`: `src/concepts/**` dan `src/syncs/**` baris 60% dan cabang 60% (M3), naik ke 80% (M6). `src/app/api/**` baris 70% (M6). Komponen React tidak diukur.
-- GitHub Actions: `lint` (termasuk aturan larangan concept saling impor), `tsc`, `vitest --coverage`, `playwright test`, `npm audit --audit-level=high`. Build gagal bila ada yang di bawah ambang atau gagal.
+- **Backend (`.github/workflows/backend.yml`):** `golangci-lint` (termasuk depguard: concept tidak saling impor, handler API tidak mengimpor `internal/db`), `sqlc diff`, `go vet`, uji migrasi goose (up, down, up), `scripts/check-concept-tests.sh` (tiap concept minimal 5 fungsi tes, dengan subtes `requires_...` dan `effects_...`), `go test -p 1 -race` dengan ambang cakupan total 80% (M6), `govulncheck`.
+- **Tes integrasi dengan PostgreSQL asli:** `DATABASE_URL_TEST` (nama basis data wajib memuat `test`). Tes di `internal/syncs` (termasuk checkout konkuren) dan `internal/api/api_postgres_test.go` (alur auth, otorisasi, produk, belanja, promosi, akun lewat HTTP) menerapkan migrasi goose pada skema kosong. Isi tes HTTP sama dengan versi memori (`serverFn`), sehingga kedua penyimpanan diuji dengan skenario yang sama. Tanpa `DATABASE_URL_TEST` tes ini dilewati, di CI selalu terisi.
+- **Frontend (`.github/workflows/ci.yml`):** `eslint` (termasuk larangan mengimpor Prisma, `pg`, next-auth), `tsc`, `vitest` untuk `src/lib`, `next build`, `npm audit --audit-level=high`.
+- **E2E (`.github/workflows/compose.yml`):** `docker compose up` (db, api, seed, app), uji asap lewat frontend, lalu `playwright test` terhadap Next.js yang meneruskan ke API Go dan PostgreSQL. Satu pekerja, karena spec berbagi akun demo.
 - Ringkasan cakupan terbaru dimasukkan ke README.
 - Data uji: basis data uji terpisah (skema yang sama, dibersihkan per tes), dengan seed kecil.

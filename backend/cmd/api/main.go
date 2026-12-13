@@ -8,17 +8,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"belio/internal/api"
 	"belio/internal/concepts/authentication"
-	"belio/internal/concepts/cart"
-	"belio/internal/concepts/order"
-	"belio/internal/concepts/product"
+	"belio/internal/concepts/promotion"
 	"belio/internal/database"
-	"belio/internal/seed"
 	"belio/internal/syncs"
 )
 
@@ -27,6 +25,15 @@ func env(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// intEnv membaca bilangan bulat opsional; nilai kosong atau tidak valid menghasilkan 0 (memakai bawaan Config).
+func intEnv(key string) int {
+	n, err := strconv.Atoi(os.Getenv(key))
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
 }
 
 func flag(key string) bool { return strings.EqualFold(os.Getenv(key), "true") }
@@ -53,6 +60,9 @@ func main() {
 		SameSite:                sameSite,
 		TrustProxy:              flag("TRUST_PROXY"),
 		ExposeVerificationToken: flag("EXPOSE_VERIFICATION_TOKEN"),
+		AuthPerMinute:           intEnv("AUTH_PER_MINUTE"),    // bawaan 10 per IP; naikkan hanya untuk E2E
+		GeneralPerMinute:        intEnv("GENERAL_PER_MINUTE"), // bawaan 300 per IP; naikkan untuk E2E (banyak peramban satu IP)
+		WritePerMinute:          intEnv("WRITE_PER_MINUTE"),
 	}
 	if sameSite == http.SameSiteNoneMode && !cfg.CookieSecure {
 		log.Error("COOKIE_SAMESITE=none membutuhkan COOKIE_SECURE=true")
@@ -70,58 +80,16 @@ func main() {
 	}
 	defer func() { _ = db.Close() }()
 
-	// Buat seluruh konsep aplikasi.
-	concepts := syncs.NewConcepts(nil)
-
-	// Ganti authentication in-memory dengan PostgreSQL.
-	authStore, err := authentication.NewWithDB(authentication.Options{}, db)
+	// Semua concept memakai PostgreSQL (Neon): tidak ada data yang hilang saat server restart.
+	concepts, err := syncs.NewPostgresConcepts(db, authentication.Options{}, promotion.Options{})
 	if err != nil {
-		log.Error("gagal membuat authentication store", "err", err)
+		log.Error("gagal membuat penyimpanan concept", "err", err)
 		os.Exit(1)
 	}
-
-	concepts.Auth = authStore
-
-	// Ganti Cart in-memory dengan PostgreSQL.
-	cartStore, err := cart.NewWithDB(db)
-	if err != nil {
-		log.Error("gagal membuat cart store", "err", err)
-		os.Exit(1)
-	}
-
-	concepts.Cart = cartStore
-
-	// Ganti Product in-memory dengan PostgreSQL (katalog dibaca dari Neon).
-	productStore, err := product.NewWithDB(db)
-	if err != nil {
-		log.Error("gagal membuat product store", "err", err)
-		os.Exit(1)
-	}
-
-	concepts.Product = productStore
-
-	// Ganti Order in-memory dengan PostgreSQL; DB dipakai untuk transaksi checkout.
-	orderStore, err := order.NewWithDB(db)
-	if err != nil {
-		log.Error("gagal membuat order store", "err", err)
-		os.Exit(1)
-	}
-
-	concepts.Order = orderStore
-	concepts.DB = db
 
 	app := syncs.New(concepts)
-	if flag("SEED_DEMO") {
-		pw := os.Getenv("SEED_PASSWORD")
-		if len(pw) < 8 {
-			log.Error("SEED_DEMO=true membutuhkan SEED_PASSWORD minimal 8 karakter")
-			os.Exit(1)
-		}
-		if err := seed.Demo(app, pw); err != nil {
-			log.Error("seed gagal", "err", err)
-			os.Exit(1)
-		}
-		log.Info("data demo dimuat")
+	if n := app.BackfillMemberships(); n > 0 {
+		log.Info("keanggotaan komunitas disusulkan", "jumlah", n)
 	}
 
 	srv := &http.Server{

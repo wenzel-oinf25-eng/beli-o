@@ -2,6 +2,7 @@
 package community
 
 import (
+	"database/sql"
 	"sort"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ type member struct{ user, community string }
 type Store struct {
 	mu      sync.Mutex
 	now     func() time.Time
+	db      *sql.DB
 	comms   []Community
 	domains []domainRow
 	members []member
@@ -44,6 +46,19 @@ func (s *Store) domain(d string) *domainRow {
 	return nil
 }
 
+// match: cocok persis, atau subdomain dari domain terdaftar (mahasiswa.ui.ac.id cocok dengan ui.ac.id). Yang terpanjang menang.
+func (s *Store) match(d string) *domainRow {
+	d = strings.ToLower(d)
+	var best *domainRow
+	for i := range s.domains {
+		x := &s.domains[i]
+		if (x.domain == d || strings.HasSuffix(d, "."+x.domain)) && (best == nil || len(x.domain) > len(best.domain)) {
+			best = x
+		}
+	}
+	return best
+}
+
 func (s *Store) has(id string) bool {
 	for _, c := range s.comms {
 		if c.ID == id {
@@ -57,6 +72,9 @@ func (s *Store) has(id string) bool {
 func (s *Store) Create(name, location string) (string, error) {
 	if strings.TrimSpace(name) == "" || strings.TrimSpace(location) == "" {
 		return "", errs.New(errs.Invalid, "name dan location wajib")
+	}
+	if s.db != nil {
+		return s.createDB(name, location)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -72,6 +90,9 @@ func (s *Store) Create(name, location string) (string, error) {
 
 // AddDomain: requires komunitas ada, domain tidak kosong dan belum terdaftar.
 func (s *Store) AddDomain(communityID, emailDomain string) error {
+	if s.db != nil {
+		return s.addDomainDB(communityID, emailDomain)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.has(communityID) {
@@ -89,9 +110,12 @@ func (s *Store) AddDomain(communityID, emailDomain string) error {
 
 // JoinByDomain: requires domain dikenal dan pengguna belum menjadi anggota.
 func (s *Store) JoinByDomain(user, emailDomain string) error {
+	if s.db != nil {
+		return s.joinByDomainDB(user, emailDomain)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	d := s.domain(emailDomain)
+	d := s.match(emailDomain)
 	if d == nil {
 		return errs.New(errs.NotFound, "Domain tidak cocok dengan komunitas")
 	}
@@ -106,6 +130,9 @@ func (s *Store) JoinByDomain(user, emailDomain string) error {
 
 // Leave: requires pengguna anggota komunitas itu.
 func (s *Store) Leave(user, communityID string) error {
+	if s.db != nil {
+		return s.leaveDB(user, communityID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, m := range s.members {
@@ -119,6 +146,9 @@ func (s *Store) Leave(user, communityID string) error {
 
 // Members: requires komunitas ada.
 func (s *Store) Members(communityID string) ([]string, error) {
+	if s.db != nil {
+		return s.membersDB(communityID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.has(communityID) {
@@ -134,12 +164,18 @@ func (s *Store) Members(communityID string) ([]string, error) {
 }
 
 func (s *Store) MatchesDomain(emailDomain string) bool {
+	if s.db != nil {
+		return s.matchesDomainDB(emailDomain)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.domain(emailDomain) != nil
+	return s.match(emailDomain) != nil
 }
 
 func (s *Store) CommunityOf(user string) []Community {
+	if s.db != nil {
+		return s.communityOfDB(user)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []Community{}
@@ -156,6 +192,9 @@ func (s *Store) CommunityOf(user string) []Community {
 
 // FellowMembers: pengguna yang berbagi minimal satu komunitas (termasuk dirinya).
 func (s *Store) FellowMembers(user string) []string {
+	if s.db != nil {
+		return s.fellowMembersDB(user)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	mine := map[string]bool{}
@@ -179,6 +218,10 @@ func (s *Store) FellowMembers(user string) []string {
 }
 
 func (s *Store) RemoveUser(user string) {
+	if s.db != nil {
+		s.removeUserDB(user)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.members[:0]

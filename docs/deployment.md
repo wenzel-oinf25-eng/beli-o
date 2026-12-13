@@ -1,82 +1,75 @@
-# Panduan deployment (C7): Vercel + Neon
+# Panduan deployment (C7, C9)
 
-Target: aplikasi publik di Vercel dengan PostgreSQL di Neon (Supabase juga bisa, lihat bagian akhir). Semua langkah dilakukan oleh anggota tim yang memegang akun. Perkiraan waktu: 20 sampai 30 menit.
+Tiga bagian: **PostgreSQL** (Neon atau Supabase), **API Go** (kontainer dari `backend/Dockerfile`), dan **frontend Next.js** (Vercel atau kontainer dari `frontend/Dockerfile`). Peramban hanya bicara ke origin frontend; Next.js meneruskan `/api/v1/*` ke API Go (`frontend/next.config.ts`), sehingga cookie sesi berlaku di satu origin.
 
-## 0. Prasyarat
+## 1. Basis data
 
-- Repo di GitHub (folder `beli-o-app` menjadi akar repo, atau atur *Root Directory* di Vercel).
-- Folder `prisma/migrations` ikut di-commit (sudah ada: `20261124000000_init`).
-- Akun Vercel dan Neon (paket gratis cukup).
+Buat proyek PostgreSQL (Neon: salin URL dengan `sslmode=require`). Tidak perlu menjalankan SQL apa pun secara manual: migrasi diterapkan otomatis oleh API saat start (bagian 2).
 
-## 1. Basis data di Neon
+## 2. API Go
 
-1. Buat project baru. **Region: Singapore (`ap-southeast-1`)** agar dekat dengan pengguna di Indonesia dan dengan fungsi Vercel `sin1` (diatur di `vercel.json`).
-2. Di *Connection Details* ambil dua URL:
-   - **Pooled** (host berisi `-pooler`): untuk `DATABASE_URL` (dipakai aplikasi).
-   - **Direct** (tanpa `-pooler`): untuk `DIRECT_URL` (dipakai `prisma migrate`).
-3. Pastikan keduanya berakhiran `?sslmode=require`.
+Bangun dan jalankan image `backend/Dockerfile` di host kontainer mana pun (Render, Fly.io, Railway, VPS). Entrypoint-nya menjalankan `goose up` terhadap `DATABASE_URL`, lalu menjalankan API. Bila migrasi gagal, kontainer berhenti dan deploy dianggap gagal, sehingga versi lama tetap melayani.
 
-## 2. Proyek di Vercel
-
-1. *Add New → Project*, impor repo GitHub. Framework terdeteksi Next.js. `vercel.json` sudah mengatur:
-   - build: `npm run vercel-build` = `prisma generate && prisma migrate deploy && next build` (migrasi berjalan otomatis setiap deploy),
-   - region `sin1`,
-   - cron harian `/api/cron/expire-promotions` (01.00 WIB) untuk mengakhiri promosi kedaluwarsa.
-2. Isi *Environment Variables* (Production dan Preview):
-
-| Nama | Nilai | Catatan |
+| Variabel | Nilai | Catatan |
 |---|---|---|
-| `DATABASE_URL` | URL pooled Neon | dipakai aplikasi saat berjalan |
-| `DIRECT_URL` | URL direct Neon | dipakai migrasi saat build |
-| `AUTH_SECRET` | string acak panjang (`openssl rand -base64 32`) | wajib, tanpa ini login gagal |
-| `AUTH_TRUST_HOST` | `true` | |
-| `APP_URL` | `https://<nama-proyek>.vercel.app` | dipakai untuk tautan verifikasi email |
-| `CRON_SECRET` | string acak | Vercel Cron mengirimnya sebagai `Authorization: Bearer ...` |
+| `DATABASE_URL` | URL PostgreSQL | wajib; dipakai migrasi dan API |
+| `FRONTEND_ORIGIN` | `https://<domain-frontend>` | wajib; origin yang dilihat peramban (CORS dan CSRF) |
+| `COOKIE_SECURE` | `true` | wajib di produksi (HTTPS) |
+| `COOKIE_SAMESITE` | `lax` | |
+| `TRUST_PROXY` | `true` | bila API hanya dijangkau lewat Next.js atau proxy tepercaya |
+| `RUN_MIGRATIONS` | `true` (bawaan) | `false` untuk replika tambahan |
+| `EXPOSE_VERIFICATION_TOKEN` | `false` di produksi | `true` hanya untuk demo, karena belum ada pengiriman email |
 
-3. *Deploy*. Bila build gagal pada `prisma migrate deploy`, cek bahwa `DIRECT_URL` benar dan memakai host tanpa `-pooler`.
+Pemeriksaan kesehatan: `GET /healthz`. Jalankan **satu** instans yang bermigrasi; goose CLI tidak mengunci antar-proses. Untuk lebih dari satu replika, setel `RUN_MIGRATIONS=false` pada replika tambahan.
 
-## 3. Mengisi data awal (sekali)
+### Basis data yang sudah dimigrasi manual
 
-Jalankan dari komputer Anda, mengarah ke basis data Neon (jangan commit URL-nya):
+Bila skema sudah dibuat tanpa goose (mis. lewat SQL editor), `goose up` akan mencoba membuat ulang tabel dan gagal. Tandai migrasi yang sudah ada sekali saja:
 
-```bash
-DIRECT_URL="<url direct>" DATABASE_URL="<url direct>" \
-SEED_ADMIN_PASSWORD="<kata sandi admin yang kuat>" SEED_DEMO_PASSWORD="<kata sandi demo>" \
-npm run db:seed
+```sql
+CREATE TABLE IF NOT EXISTS goose_db_version (
+  id SERIAL PRIMARY KEY, version_id BIGINT NOT NULL, is_applied BOOLEAN NOT NULL, tstamp TIMESTAMP DEFAULT now());
+INSERT INTO goose_db_version (version_id, is_applied) VALUES
+  (0, true), (202612080001, true), (202612080002, true), (202612100001, true);
 ```
 
-Seed membuat komunitas demo, titik serah terima, kategori, admin, dua penjual, satu pembeli, dan beberapa produk. Pada situs publik, **selalu** isi `SEED_ADMIN_PASSWORD` dan `SEED_DEMO_PASSWORD` agar tidak memakai kata sandi bawaan (`admin12345`, `demo12345`). Seed aman dijalankan ulang (dilewati bila komunitas demo sudah ada).
+Hanya lakukan ini bila ketiga migrasi memang sudah diterapkan seluruhnya.
 
-## 4. Verifikasi setelah deploy
+## 3. Frontend
 
-- [ ] `https://<url>/api/health` menjawab `{"status":"ok"}`.
-- [ ] Beranda memuat produk, katalog bisa dicari.
-- [ ] Masuk sebagai pembeli demo, tambah ke keranjang, checkout, lalu masuk sebagai penjual dan terima pesanan.
-- [ ] Masuk sebagai admin, buka laporan.
-- [ ] Cron: *Vercel → Project → Settings → Cron Jobs* menampilkan `/api/cron/expire-promotions`. Uji manual: `curl -H "Authorization: Bearer $CRON_SECRET" https://<url>/api/cron/expire-promotions` menjawab `{"expired":N}`.
-- [ ] Jalankan Lighthouse (mode seluler, jendela Incognito) pada halaman publik dan simpan hasilnya di `docs/lighthouse/skor-deploy.md`.
-- [ ] Tempel URL produksi di README (bagian atas).
+| Variabel | Nilai | Catatan |
+|---|---|---|
+| `API_URL` | `https://<domain-api>` | dibaca saat **build** (rewrite), jadi isi sebelum deploy dan deploy ulang bila berubah |
 
-## 5. Email verifikasi
+Vercel: *Root Directory* = `frontend`. Kontainer: `docker build --build-arg API_URL=https://<domain-api> -t belio-frontend ./frontend`.
 
-`src/lib/mailer.ts` belum mengirim email sungguhan: tautan verifikasi dicetak ke log server. Di Vercel, buka *Project → Logs* dan cari `[verifikasi]` untuk mengambil tautan pendaftar baru. Akun hasil seed sudah terverifikasi. Bila mata kuliah mengizinkan layanan email (Resend, SMTP), ganti isi `sendVerificationEmail` dan tambahkan kuncinya sebagai variabel lingkungan.
+## 4. Data demo (sekali saja)
 
-## 6. Pembaruan skema berikutnya
+```
+docker run --rm -e DATABASE_URL=... -e SEED_PASSWORD="<sandi demo yang kuat>" --entrypoint /seed belio-api
+```
 
-1. Ubah `prisma/schema.prisma`.
-2. Di komputer dengan Postgres lokal: `npx prisma migrate dev --name <deskripsi>` dan commit folder migrasi baru.
-3. Push. Vercel menjalankan `prisma migrate deploy` saat build. CI (`npm run db:check`) gagal bila skema dan migrasi tidak sinkron.
+Seed aman diulang: bila data demo sudah ada, dilewati. Pada situs publik selalu isi `SEED_PASSWORD` dengan nilai kuat.
 
-Jangan mengedit migrasi yang sudah diterapkan di produksi. Buat migrasi baru.
+## 5. Verifikasi setelah deploy
+
+- [ ] `GET <api>/healthz` mengembalikan `ok`, dan log kontainer memuat `migrasi: menerapkan /migrations`.
+- [ ] Daftar akun baru, lalu masuk (dengan `EXPOSE_VERIFICATION_TOKEN=true` tombol verifikasi muncul di halaman daftar).
+- [ ] Keranjang, checkout, dan pesanan berjalan; cookie `belio_session` bertanda `Secure` dan `HttpOnly`.
+- [ ] Lighthouse (mode seluler, jendela Incognito) pada halaman publik; simpan hasil di `docs/lighthouse/skor-deploy.md`.
+
+## 6. Mengubah skema
+
+1. `goose -dir backend/migrations create <nama> sql`, isi bagian `Up` dan `Down`.
+2. Jalankan `sqlc generate` di `backend/` bila kueri atau skema berubah.
+3. Push. CI menguji up, down, up pada basis data kosong; deploy berikutnya menerapkan migrasi otomatis.
+
+Jangan mengedit migrasi yang sudah diterapkan di produksi; buat migrasi baru.
 
 ## 7. Rollback dan masalah umum
 
-- **Rollback aplikasi:** *Vercel → Deployments → Promote to Production* pada deploy sebelumnya. Migrasi tidak ikut mundur, jadi buat migrasi perbaikan ke depan.
-- **"Terjadi kesalahan pada server" di semua halaman:** hampir selalu basis data tak terjangkau atau tabel belum ada. Cek *Logs*, cek `DATABASE_URL`, dan pastikan build menjalankan `prisma migrate deploy`.
-- **Login gagal tanpa pesan jelas:** `AUTH_SECRET` belum diisi.
+- **Rollback aplikasi:** deploy ulang image sebelumnya. Migrasi tidak ikut mundur; buat migrasi perbaikan ke depan.
+- **Kontainer API berhenti saat start:** baca log `goose`. Penyebab umum: `DATABASE_URL` salah, atau basis data lama belum ditandai (lihat di atas).
+- **Semua halaman gagal memuat data:** `API_URL` frontend salah atau kosong saat build.
+- **Login berhasil tapi langsung keluar:** `COOKIE_SECURE=true` tetapi diakses lewat HTTP, atau `FRONTEND_ORIGIN` tidak sama persis dengan origin di peramban.
 - **Terlalu banyak koneksi (Neon gratis):** pakai URL pooled untuk `DATABASE_URL`.
-- **Skor Lighthouse rendah:** ukur URL produksi (bukan `npm run dev`), Incognito, 2 sampai 3 kali.
-
-## Alternatif: Supabase
-
-Buat project di region Singapore. Untuk `DATABASE_URL` pakai *Transaction pooler* (port 6543, tambahkan `?pgbouncer=true`) dan untuk `DIRECT_URL` pakai *Direct connection* (port 5432). Langkah lainnya sama. Auth.js dan data pengguna tetap di basis data aplikasi (bukan Supabase Auth).

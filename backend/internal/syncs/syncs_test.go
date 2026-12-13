@@ -421,7 +421,7 @@ func TestOrderProgress(t *testing.T) {
 func TestPaymentAndCancel(t *testing.T) {
 	w := newWorld(t)
 	must(t, w.app.AddToCart(w.buyer.session, w.lamp, 2))
-	ids, err := w.app.PlaceOrder(PlaceArgs{Session: w.buyer.session, HandoverType: order.Address, Address: "Jl. Kampus 1", PaymentMethod: order.TransferSim})
+	ids, err := w.app.PlaceOrder(PlaceArgs{Session: w.buyer.session, HandoverType: order.Address, Address: "Jl. Kampus 1", PaymentMethod: order.TransferSim, PaymentProvider: "BCA"})
 	must(t, err)
 	oid := ids[0]
 	t.Run("ReportPayment/effects_notifies_seller_S35", func(t *testing.T) {

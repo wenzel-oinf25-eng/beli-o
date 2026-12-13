@@ -10,6 +10,17 @@ on:
 jobs:
   go:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: belio_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Tes integrasi PostgreSQL (syncs/*_postgres_test.go dan api/api_postgres_test.go) menerapkan migrasi sendiri dan
+      # menghapus skema public, jadi nama basis data wajib memuat "test".
+      DATABASE_URL_TEST: postgres://postgres:postgres@localhost:5432/belio_test?sslmode=disable
     defaults:
       run:
         working-directory: backend
@@ -26,14 +37,47 @@ jobs:
           version: latest
           working-directory: backend
 
+      # Kode di internal/db dihasilkan sqlc dari migrasi dan internal/db/queries. Gagal bila belum di-generate ulang.
+      - uses: sqlc-dev/setup-sqlc@v4
+        with: { sqlc-version: "1.28.0" }
+      - run: sqlc diff
+
       - run: go vet ./...
+      - name: Jumlah dan penamaan tes per concept (C8)
+        run: sh scripts/check-concept-tests.sh
 
-      - run: go test -race -coverprofile=cover.out ./internal/api/... ./internal/concepts/... ./internal/syncs/...
+      # C4: migrasi harus bisa naik, turun sampai kosong, lalu naik lagi pada basis data kosong.
+      - name: Uji migrasi goose (up, down, up)
+        env:
+          PGPASSWORD: postgres
+          MIGRATE_URL: postgres://postgres:postgres@localhost:5432/belio_migrate?sslmode=disable
+        run: |
+          go install github.com/pressly/goose/v3/cmd/goose@v3.26.0
+          psql -h localhost -U postgres -c 'CREATE DATABASE belio_migrate'
+          goose -dir migrations postgres "$MIGRATE_URL" up
+          goose -dir migrations postgres "$MIGRATE_URL" down-to 0
+          goose -dir migrations postgres "$MIGRATE_URL" up
+          goose -dir migrations postgres "$MIGRATE_URL" status
 
+      # Image harus bisa dibangun (memastikan goose dan entrypoint ikut).
+      - run: docker build -t belio-api .
+
+      # -p 1: paket api dan syncs memakai satu basis data uji (DATABASE_URL_TEST) yang dikosongkan tiap tes.
+      - run: go test -p 1 -race -coverpkg=./internal/concepts/...,./internal/syncs/...,./internal/api/... -coverprofile=cover.out ./internal/api/... ./internal/concepts/... ./internal/syncs/...
+
+      # -coverpkg: kode PostgreSQL concept dijalankan lewat tes syncs/api, jadi cakupannya dihitung lintas paket.
       - name: Ambang cakupan (M6 = 80%)
         run: |
           total=$(go tool cover -func=cover.out | tail -1 | awk '{print $3}' | tr -d '%')
           echo "Cakupan total: ${total}%"
           awk -v t="$total" 'BEGIN{ if (t+0 < 80) { print "Cakupan di bawah 80%"; exit 1 } }'
+
+      - name: Ringkasan cakupan per paket (muncul di ringkasan job)
+        if: always()
+        run: |
+          [ -f cover.out ] && { echo "### Cakupan tes backend"; sh scripts/coverage-summary.sh cover.out; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: backend-coverage, path: backend/cover.out, if-no-files-found: ignore }
 
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./...

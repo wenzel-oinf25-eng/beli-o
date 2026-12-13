@@ -172,8 +172,10 @@ func (p *Product) listCategoriesDB() []Category {
 }
 
 func (p *Product) addCategoryDB(name string) string {
-	cid := id.New()
-	if _, err := p.db.Exec(`INSERT INTO "Category" ("id", "name") VALUES ($1, $2)`, cid, name); err != nil {
+	// Idempoten: kategori bernama sama (mis. dari migrasi data) dipakai ulang, bukan digandakan.
+	var cid string
+	if err := p.db.QueryRow(`INSERT INTO "Category" ("id", "name") VALUES ($1, $2)
+		ON CONFLICT ("name") DO UPDATE SET "name" = EXCLUDED."name" RETURNING "id"`, id.New(), name).Scan(&cid); err != nil {
 		slog.Error("product: tambah kategori gagal", "err", err)
 		return ""
 	}

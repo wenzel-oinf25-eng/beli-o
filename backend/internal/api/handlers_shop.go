@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"belio/internal/concepts/order"
+	"belio/internal/concepts/paymentchannel"
 	"belio/internal/errs"
 	"belio/internal/syncs"
 )
@@ -147,13 +148,17 @@ func (s *Server) placeOrder(w http.ResponseWriter, r *http.Request) error {
 		Address         string `json:"address"`
 		Note            string `json:"note"`
 		PaymentMethod   string `json:"paymentMethod"`
+		PaymentProvider string `json:"paymentProvider"`
 	}
 	if err := s.decode(w, r, &in); err != nil {
 		return err
 	}
 	v := &validator{}
 	v.oneOf("handoverType", in.HandoverType, "MEETING_POINT", "ADDRESS")
-	v.oneOf("paymentMethod", in.PaymentMethod, "COD", "TRANSFER_SIM", "QRIS_SIM")
+	v.oneOf("paymentMethod", in.PaymentMethod, "COD", "TRANSFER_SIM", "QRIS_SIM", "PAYLATER_SIM")
+	if in.PaymentMethod != "COD" {
+		v.oneOf("paymentProvider", in.PaymentProvider, paymentchannel.Catalog[in.PaymentMethod]...)
+	}
 	if in.HandoverPointID != "" {
 		v.id("handoverPointId", in.HandoverPointID)
 	}
@@ -164,7 +169,7 @@ func (s *Server) placeOrder(w http.ResponseWriter, r *http.Request) error {
 	}
 	ids, err := s.app.PlaceOrder(syncs.PlaceArgs{
 		Session: sessionOf(r), HandoverType: order.HandoverType(in.HandoverType), HandoverPointID: in.HandoverPointID,
-		Address: in.Address, Note: in.Note, PaymentMethod: order.PaymentMethod(in.PaymentMethod),
+		Address: in.Address, Note: in.Note, PaymentMethod: order.PaymentMethod(in.PaymentMethod), PaymentProvider: in.PaymentProvider,
 	})
 	if err != nil {
 		return err
@@ -196,6 +201,7 @@ func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) error {
 	for _, o := range paginate(rows, page, size) {
 		out = append(out, toOrder(o))
 	}
+	s.withProviders(out)
 	list(w, out, page, size, total)
 	return nil
 }
@@ -212,7 +218,9 @@ func (s *Server) getOrder(w http.ResponseWriter, r *http.Request) error {
 	if u := userOf(r); d.Buyer != u && d.Seller != u {
 		return errs.New(errs.NotFound, "Pesanan tidak ada") // bukan pihak pesanan: tidak membocorkan keberadaan
 	}
-	ok(w, toOrderDetail(d))
+	one := []orderDTO{toOrderDetail(d)}
+	s.withProviders(one)
+	ok(w, one[0])
 	return nil
 }
 
@@ -230,7 +238,9 @@ func (s *Server) orderAction(f func(session, orderID string) error) handlerFunc 
 		if err != nil {
 			return err
 		}
-		ok(w, toOrderDetail(d))
+		one := []orderDTO{toOrderDetail(d)}
+		s.withProviders(one)
+		ok(w, one[0])
 		return nil
 	}
 }

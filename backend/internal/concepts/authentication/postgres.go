@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -427,4 +428,25 @@ func (s *Store) createAdminDB(name, email, password string) string {
 	}
 
 	return userID
+}
+
+func (s *Store) verifiedUsersDB() []Profile {
+	rows, err := s.db.Query(`SELECT "id", "name", "email", "role"::text FROM "User" WHERE "emailVerifiedAt" IS NOT NULL ORDER BY "createdAt", "id"`)
+	if err != nil {
+		slog.Error("authentication: daftar pengguna terverifikasi gagal", "err", err)
+		return []Profile{}
+	}
+	defer func() { _ = rows.Close() }()
+	out := []Profile{}
+	for rows.Next() {
+		var p Profile
+		var role string
+		if err := rows.Scan(&p.ID, &p.Name, &p.Email, &role); err != nil {
+			slog.Error("authentication: baca baris gagal", "err", err)
+			return []Profile{}
+		}
+		p.Role = Role(role)
+		out = append(out, p)
+	}
+	return out
 }

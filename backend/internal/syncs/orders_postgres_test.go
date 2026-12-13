@@ -1,29 +1,20 @@
 package syncs
 
 import (
-	"context"
-	"os"
 	"sync"
 	"testing"
 
 	"belio/internal/concepts/cart"
 	"belio/internal/concepts/order"
 	"belio/internal/concepts/product"
-	"belio/internal/database"
 	"belio/internal/id"
 )
 
-// Hanya jalan bila TEST_DATABASE_URL menunjuk database KOSONG yang sudah dimigrasi (jangan produksi).
+// Memakai DATABASE_URL_TEST seperti tes PostgreSQL lain (openTestDB mengosongkan dan memigrasi skema),
+// jadi ikut berjalan di CI. Basis data harus bernama memuat "test".
 func TestCheckoutPostgres(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL kosong")
-	}
-	db, err := database.Open(context.Background(), dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = db.Close() }()
+	db := openTestDB(t)
+	var err error
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -117,7 +108,7 @@ func TestCheckoutPostgres(t *testing.T) {
 		t.Fatal("titik temu")
 	}
 	must(a.C.Cart.AddItem(buyer, p1, 1))
-	args = PlaceArgs{HandoverType: order.MeetingPoint, HandoverPointID: point, PaymentMethod: order.QRISSim}
+	args = PlaceArgs{HandoverType: order.MeetingPoint, HandoverPointID: point, PaymentMethod: order.QRISSim, PaymentProvider: "DANA"}
 	ids, err := checkout(buyer)
 	must(err)
 	oid := ids[0]

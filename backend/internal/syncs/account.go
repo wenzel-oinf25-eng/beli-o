@@ -1,7 +1,13 @@
 package syncs
 
 import (
+	"math"
+	"strings"
+
 	"belio/internal/concepts/authentication"
+	"belio/internal/concepts/product"
+	"belio/internal/concepts/review"
+	"belio/internal/concepts/sellerverification"
 	"belio/internal/errs"
 )
 
@@ -53,6 +59,12 @@ func (a *App) DeleteAccount(session, password string) error {
 		return err
 	}
 	a.C.Notification.RemoveByUser(user)
+	a.C.Verification.RemoveDocuments(user)
+	a.C.Chat.RemoveByUser(user)
+	a.C.Upload.RemoveByOwner(user)
+	if err := a.C.Payment.RemoveBySeller(user); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -72,4 +84,81 @@ func (a *App) RejectVerification(session, requestID, reason string) error {
 		return err
 	}
 	return a.C.Verification.Reject(requestID, admin, reason)
+}
+
+// ChatPeer memeriksa lawan bicara chat: harus ada dan berperan kebalikan dari me (pembeli dengan penjual).
+// Mengembalikan (buyer, seller, profil lawan).
+func (a *App) ChatPeer(me, otherID string) (buyer, seller string, other authentication.Profile, err error) {
+	mine, err := a.C.Auth.ProfileOf(me)
+	if err != nil {
+		return "", "", other, err
+	}
+	other, err = a.C.Auth.ProfileOf(otherID)
+	if err != nil {
+		return "", "", other, errs.New(errs.NotFound, "Pengguna tidak ada")
+	}
+	if other.Role == mine.Role || (other.Role != authentication.Buyer && other.Role != authentication.Seller) {
+		return "", "", other, errs.New(errs.Invalid, "Chat hanya antara pembeli dan penjual")
+	}
+	if mine.Role == authentication.Buyer {
+		return me, otherID, other, nil
+	}
+	return otherID, me, other, nil
+}
+
+// VerificationView: pengajuan beserta data penjual untuk layar admin.
+type VerificationView struct {
+	sellerverification.Request
+	SellerName, SellerEmail string
+	ProductCount            int
+	StoreRating             review.Summary
+}
+
+// SellerInfo: nama penjual, jumlah produk aktif, dan rating toko (rata-rata tertimbang dari ulasan semua produknya).
+type SellerInfo struct {
+	Name, Email  string
+	ProductCount int
+	Rating       review.Summary
+}
+
+// SellerInfoOf menggabungkan Authentication.ProfileOf, Product.ListBySeller, dan Review.RatingSummary.
+// Akun yang sudah dihapus menghasilkan false.
+func (a *App) SellerInfoOf(seller string) (SellerInfo, bool) {
+	p, err := a.C.Auth.ProfileOf(seller)
+	if err != nil {
+		return SellerInfo{}, false
+	}
+	prods := a.C.Product.ListBySeller(seller, product.Active)
+	ids := make([]string, len(prods))
+	for i, x := range prods {
+		ids[i] = x.ID
+	}
+	var count int
+	var sum float64
+	for _, sm := range a.C.Review.RatingSummary(ids) {
+		count += sm.Count
+		sum += sm.Avg * float64(sm.Count)
+	}
+	info := SellerInfo{Name: p.Name, Email: p.Email, ProductCount: len(prods)}
+	if count > 0 {
+		info.Rating = review.Summary{Avg: math.Round(sum/float64(count)*10) / 10, Count: count}
+	}
+	return info, true
+}
+
+// ListVerifications: hanya ADMIN. emailPart menyaring potongan email tanpa membedakan huruf besar/kecil; akun yang sudah dihapus dilewati.
+func (a *App) ListVerifications(session string, status sellerverification.Status, emailPart string) ([]VerificationView, error) {
+	if _, err := a.AsRole(session, authentication.Admin); err != nil {
+		return nil, err
+	}
+	out := []VerificationView{}
+	needle := strings.ToLower(strings.TrimSpace(emailPart))
+	for _, r := range a.C.Verification.List(status) {
+		info, ok := a.SellerInfoOf(r.Seller)
+		if !ok || (needle != "" && !strings.Contains(strings.ToLower(info.Email), needle)) {
+			continue
+		}
+		out = append(out, VerificationView{r, info.Name, info.Email, info.ProductCount, info.Rating})
+	}
+	return out, nil
 }

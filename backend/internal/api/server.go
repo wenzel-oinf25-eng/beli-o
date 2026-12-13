@@ -15,9 +15,9 @@ import (
 )
 
 type Server struct {
-	app                  *syncs.App
-	cfg                  Config
-	general, authRL, wRL *limiter
+	app                            *syncs.App
+	cfg                            Config
+	general, authRL, wRL, vRL, uRL *limiter
 }
 
 func chiParam(r *http.Request, name string) string { return chi.URLParam(r, name) }
@@ -30,6 +30,8 @@ func New(app *syncs.App, cfg Config) http.Handler {
 		general: newLimiter(cfg.GeneralPerMinute, time.Minute),
 		authRL:  newLimiter(cfg.AuthPerMinute, time.Minute),
 		wRL:     newLimiter(cfg.WritePerMinute, time.Minute),
+		vRL:     newLimiter(cfg.VerificationPerMinute, time.Minute),
+		uRL:     newLimiter(cfg.UploadPerMinute, time.Minute),
 	}
 	const (
 		buyer  = authentication.Buyer
@@ -62,6 +64,8 @@ func New(app *syncs.App, cfg Config) http.Handler {
 			r.Use(s.auth())
 			r.Post("/auth/logout", h(s.logout))
 			r.Get("/auth/me", h(s.me))
+			r.Get("/communities/me", h(s.myCommunities))
+			r.Post("/communities/{id}/leave", h(s.leaveCommunity))
 			r.Delete("/account", h(s.deleteAccount))
 			r.Patch("/account/profile", h(s.updateProfile))
 			r.Post("/account/password", h(s.changePassword))
@@ -76,6 +80,22 @@ func New(app *syncs.App, cfg Config) http.Handler {
 			r.Get("/recommendations", h(s.recommendations))
 		})
 
+		// Gambar unggahan: produk (public) dibaca siapa saja; foto identitas (private) hanya pemilik dan admin.
+		r.With(s.optionalSession).Get("/uploads/{id}", h(s.getUpload))
+		r.With(s.auth(seller, admin), s.limit(s.uRL)).Post("/uploads", h(s.postUpload))
+
+		// Chat pembeli-penjual
+		r.Route("/chat", func(r chi.Router) {
+			r.Use(s.auth(buyer, seller))
+			r.Get("/", h(s.chatList))
+			r.Get("/unread", h(s.chatUnread))
+			r.Get("/{id}", h(s.chatThread))
+			r.With(s.limit(s.wRL)).Post("/{id}", h(s.chatSend))
+		})
+
+		// Foto identitas verifikasi: ADMIN dan penjual (kepemilikan diperiksa di handler).
+		r.With(s.auth(seller, admin)).Get("/verifications/documents/{id}", h(s.verificationDocument))
+
 		// Pembeli
 		r.Group(func(r chi.Router) {
 			r.Use(s.auth(buyer))
@@ -89,6 +109,8 @@ func New(app *syncs.App, cfg Config) http.Handler {
 			r.Post("/orders/{id}/received", h(s.orderAction(s.app.MarkOrderReceived)))
 			r.Post("/orders/{id}/report-payment", h(s.orderAction(s.app.ReportPayment)))
 			r.Get("/handover-points", h(s.handoverPoints))
+			r.Get("/payment-options", h(s.paymentOptions))
+			r.Get("/sellers/{id}/payment-channels", h(s.sellerPaymentChannels))
 			r.Post("/reviews", h(s.addReview))
 		})
 
@@ -109,8 +131,10 @@ func New(app *syncs.App, cfg Config) http.Handler {
 			r.Post("/promotions", h(s.applyPromotion))
 			r.Delete("/promotions/{id}", h(s.cancelPromotion))
 			r.Get("/seller/promotions", h(s.sellerPromotions))
+			r.Get("/seller/payment-channels", h(s.myPaymentChannels))
+			r.With(s.limit(s.wRL)).Put("/seller/payment-channels", h(s.savePaymentChannels))
 			r.Get("/seller/verification", h(s.verificationStatus))
-			r.Post("/seller/verification", h(s.submitVerification))
+			r.With(s.limit(s.vRL)).Post("/seller/verification", h(s.submitVerification))
 		})
 
 		// Admin
@@ -118,6 +142,7 @@ func New(app *syncs.App, cfg Config) http.Handler {
 			r.Use(s.auth(admin))
 			r.Post("/admin/products/{id}/takedown", h(s.takeDown))
 			r.Post("/admin/handover-points", h(s.addHandoverPoint))
+			r.Post("/admin/communities", h(s.createCommunity))
 			r.Patch("/admin/handover-points/{id}", h(s.setHandoverPointActive))
 			r.Delete("/admin/reviews/{id}", h(s.removeReview))
 			r.Get("/admin/promotion-settings", h(s.getPromotionSettings))

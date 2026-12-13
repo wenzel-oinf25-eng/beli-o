@@ -7,6 +7,7 @@ import (
 	"belio/internal/concepts/authentication"
 	"belio/internal/concepts/notification"
 	"belio/internal/concepts/order"
+	"belio/internal/concepts/paymentchannel"
 	"belio/internal/concepts/product"
 	"belio/internal/errs"
 )
@@ -57,6 +58,8 @@ type PlaceArgs struct {
 	Address         string
 	Note            string
 	PaymentMethod   order.PaymentMethod
+	// PaymentProvider wajib untuk metode non-tunai (mis. "BCA", "DANA"); diabaikan untuk COD.
+	PaymentProvider string
 }
 
 // PlaceOrder (S10, dengan cascade S11, S12, S33): satu pesanan per penjual. requires stok cukup.
@@ -83,6 +86,17 @@ func (a *App) PlaceOrder(args PlaceArgs) ([]string, error) {
 			return nil, errs.New(errs.Conflict, "Stok tidak cukup")
 		}
 	}
+	if args.PaymentMethod != order.COD {
+		for _, g := range groups {
+			ok, err := a.C.Payment.Supports(g.Seller, string(args.PaymentMethod), args.PaymentProvider)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, errs.New(errs.Conflict, "Penjual tidak menerima metode pembayaran ini")
+			}
+		}
+	}
 	if a.C.DB != nil {
 		return a.placeOrderTx(user, args, groups)
 	}
@@ -93,6 +107,9 @@ func (a *App) PlaceOrder(args PlaceArgs) ([]string, error) {
 			return placed, err
 		}
 		placed = append(placed, oid)
+		if err := a.recordProvider(oid, args); err != nil {
+			return placed, err
+		}
 		for _, l := range g.Lines {
 			if err := a.C.Product.ReduceStock(l.Item, l.Quantity); err != nil {
 				return placed, err
@@ -110,6 +127,48 @@ func (a *App) PlaceOrder(args PlaceArgs) ([]string, error) {
 		}
 	}
 	return placed, nil
+}
+
+// recordProvider (cascade S10): mencatat penyedia pembayaran pilihan pembeli untuk pesanan non-tunai.
+func (a *App) recordProvider(orderID string, args PlaceArgs) error {
+	if args.PaymentMethod == order.COD {
+		return nil
+	}
+	return a.C.Payment.Select(orderID, args.PaymentProvider)
+}
+
+// PaymentOptions: penyedia non-tunai yang diterima semua penjual di keranjang pembeli.
+func (a *App) PaymentOptions(session string) (map[string][]string, error) {
+	user, err := a.UserOf(session)
+	if err != nil {
+		return nil, err
+	}
+	_, groups, err := a.cartGroups(user)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, m := range paymentchannel.Methods {
+		ok := []string{}
+		for _, p := range paymentchannel.Catalog[m] {
+			all := true
+			for _, g := range groups {
+				s, err := a.C.Payment.Supports(g.Seller, m, p)
+				if err != nil {
+					return nil, err
+				}
+				if !s {
+					all = false
+					break
+				}
+			}
+			if all {
+				ok = append(ok, p)
+			}
+		}
+		out[m] = ok
+	}
+	return out, nil
 }
 
 func toBuyer(d order.Detail) string  { return d.Buyer }

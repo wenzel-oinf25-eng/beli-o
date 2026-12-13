@@ -1,10 +1,15 @@
 package api
 
 import (
+	"errors"
+	"io"
 	"net/http"
+	"strings"
 	"time"
 
+	"belio/internal/concepts/authentication"
 	"belio/internal/concepts/sellerverification"
+	"belio/internal/errs"
 )
 
 func (s *Server) applyPromotion(w http.ResponseWriter, r *http.Request) error {
@@ -145,7 +150,18 @@ func (s *Server) verificationStatus(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+const maxVerificationBytes = 9 << 20 // dua foto @ 4 MB + isian
+
+// submitVerification menerima dua bentuk:
+//   - multipart/form-data (form lengkap): storeName, ownerName, phone, nik (16 digit, wajib bila idType KTP),
+//     idType (KTM|KTP, bawaan KTP), category, shopDesc, reason, idPhoto (wajib), storePhoto (opsional); foto JPG/PNG/WebP maks. 4 MB, isinya diperiksa (bukan hanya Content-Type);
+//   - JSON {"evidenceUrl": "https://..."} untuk klien lama (tautan bukti).
+//
+// NIK dan foto KTP tidak pernah dikemas di evidenceUrl; keduanya tersimpan di PostgreSQL.
 func (s *Server) submitVerification(w http.ResponseWriter, r *http.Request) error {
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		return s.submitVerificationForm(w, r)
+	}
 	var in struct {
 		EvidenceURL string `json:"evidenceUrl"`
 	}
@@ -168,18 +184,104 @@ func (s *Server) submitVerification(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+func (s *Server) submitVerificationForm(w http.ResponseWriter, r *http.Request) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxVerificationBytes)
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			return errs.New(errs.Invalid, "Ukuran berkas terlalu besar (maksimal 4 MB per foto)")
+		}
+		return errs.New(errs.Invalid, "Form tidak valid")
+	}
+	defer func() { _ = r.MultipartForm.RemoveAll() }()
+	photo := func(field string, required bool) (*sellerverification.Image, error) {
+		f, hdr, err := r.FormFile(field)
+		if err != nil {
+			if required {
+				return nil, errs.New(errs.Invalid, "Foto identitas wajib diunggah")
+			}
+			return nil, nil
+		}
+		defer func() { _ = f.Close() }()
+		if hdr.Size > maxImageBytes {
+			return nil, errs.New(errs.Invalid, "Ukuran maksimal 4 MB")
+		}
+		data, err := io.ReadAll(io.LimitReader(f, maxImageBytes+1))
+		if err != nil || len(data) > maxImageBytes {
+			return nil, errs.New(errs.Invalid, "Ukuran maksimal 4 MB")
+		}
+		ct, ok := sniffImage(data)
+		if !ok {
+			return nil, errs.New(errs.Invalid, "Isi berkas bukan gambar JPG, PNG, atau WebP")
+		}
+		return &sellerverification.Image{ContentType: ct, Data: data}, nil
+	}
+	idPhoto, err := photo("idPhoto", true)
+	if err != nil {
+		return err
+	}
+	storePhoto, err := photo("storePhoto", false)
+	if err != nil {
+		return err
+	}
+	idType := r.FormValue("idType")
+	if idType == "" {
+		idType = "KTP"
+	}
+	form := sellerverification.Form{
+		StoreName: r.FormValue("storeName"), OwnerName: r.FormValue("ownerName"), Phone: r.FormValue("phone"),
+		IDType: idType, Reason: r.FormValue("reason"),
+		NIK: r.FormValue("nik"), Category: r.FormValue("category"), ShopDesc: r.FormValue("shopDesc"),
+	}
+	id, err := s.app.C.Verification.SubmitForm(userOf(r), form, *idPhoto, storePhoto)
+	if err != nil {
+		return err
+	}
+	created(w, map[string]string{"id": id})
+	return nil
+}
+
+// verificationDocument: foto identitas hanya untuk ADMIN dan penjual pemiliknya.
+// Pemilik lain mendapat 404 (bukan 403) agar keberadaan dokumen tidak bocor.
+func (s *Server) verificationDocument(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	d, err := s.app.C.Verification.Document(id)
+	if err != nil {
+		return err
+	}
+	if roleOf(r) != authentication.Admin && d.Seller != userOf(r) {
+		return errs.New(errs.NotFound, "Dokumen tidak ada")
+	}
+	h := w.Header()
+	h.Set("Content-Type", d.ContentType)
+	h.Set("Cache-Control", "private, no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Disposition", "inline")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(d.Data)
+	return nil
+}
+
 func (s *Server) listVerifications(w http.ResponseWriter, r *http.Request) error {
 	v := &validator{}
 	status := v.qStr(r, "status", 20)
 	if status != "" {
 		v.oneOf("status", status, "PENDING", "APPROVED", "REJECTED")
 	}
+	email := v.qStr(r, "email", 100)
 	if err := v.done(); err != nil {
 		return err
 	}
-	out := []verificationDTO{}
-	for _, x := range s.app.C.Verification.List(sellerverification.Status(status)) {
-		out = append(out, toVerification(x))
+	rows, err := s.app.ListVerifications(sessionOf(r), sellerverification.Status(status), email)
+	if err != nil {
+		return err
+	}
+	out := make([]verificationDTO, len(rows))
+	for i, x := range rows {
+		out[i] = toVerificationView(x)
 	}
 	ok(w, out)
 	return nil

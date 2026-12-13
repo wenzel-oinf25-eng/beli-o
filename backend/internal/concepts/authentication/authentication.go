@@ -227,6 +227,22 @@ func (s *Store) ProfileOf(userID string) (Profile, error) {
 	return Profile{ID: u.id, Name: u.name, Email: u.email, Role: u.role}, nil
 }
 
+// VerifiedUsers: profil semua pengguna yang emailnya sudah terverifikasi (dipakai untuk menyusul keanggotaan komunitas).
+func (s *Store) VerifiedUsers() []Profile {
+	if s.db != nil {
+		return s.verifiedUsersDB()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []Profile{}
+	for _, u := range s.users {
+		if u.verifiedAt != nil {
+			out = append(out, Profile{ID: u.id, Name: u.name, Email: u.email, Role: u.role})
+		}
+	}
+	return out
+}
+
 // UpdateProfile: requires pengguna ada dan nama 1..80 karakter.
 func (s *Store) UpdateProfile(userID, name string) error {
 	if s.db != nil {
