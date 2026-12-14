@@ -24,7 +24,7 @@ jobs:
             -d '{"email":"admin@belio.test","password":"demo-lokal-12345"}' http://localhost:3000/api/v1/auth/login
           grep -q belio_session jar
       # E2E Playwright terhadap tumpukan penuh: Next.js -> API Go -> PostgreSQL.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - name: Playwright (E2E)
         working-directory: frontend
