@@ -34,7 +34,7 @@ jobs:
           npx playwright install --with-deps chromium
           npm run e2e
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: playwright-report, path: "frontend/playwright-report\nfrontend/test-results", if-no-files-found: ignore }
       - if: failure()
         run: docker compose logs --no-color
