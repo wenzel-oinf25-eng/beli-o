@@ -45,7 +45,7 @@ func main() {
 	}
 	app := syncs.New(concepts)
 
-	switch err := seed.Demo(app, pw); {
+	switch err := seed.DemoKatalog(app, pw); {
 	case err == nil:
 		log.Info("data demo dimuat")
 	case errs.CodeOf(err) == errs.Conflict:

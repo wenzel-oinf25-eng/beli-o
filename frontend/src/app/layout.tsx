@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { BackButton } from "@/components/back-button";
 import { Nav, SearchBox } from "@/components/nav";
 import { Splash } from "@/components/splash";
@@ -21,11 +22,12 @@ const body = localFont({
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const viewer = await getViewer();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const lang = await getLang(); const theme = await getTheme(); const t = await getT();
   return (
     <html lang={lang} data-theme={theme ?? undefined} suppressHydrationWarning className={`${head.variable} ${body.variable}`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('belio-splash')==='1')document.documentElement.setAttribute('data-splash','done')}catch(e){}" }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "try{if(sessionStorage.getItem('belio-splash')==='1')document.documentElement.setAttribute('data-splash','done')}catch(e){}" }} />
         <noscript><style>{".splash{display:none!important}"}</style></noscript>
       </head>
       <body>

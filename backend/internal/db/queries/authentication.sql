@@ -2,66 +2,66 @@
 
 -- name: InsertUser :exec
 INSERT INTO "User" ("id", "name", "email", "passwordHash", "role", "createdAt")
-VALUES (@id, @name, @email, @password_hash, @role::text::"Role", @created_at::timestamp);
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(email), sqlc.arg(password_hash), sqlc.arg(role)::text::"Role", sqlc.arg(created_at)::timestamp);
 
 -- name: InsertVerifiedUser :exec
 INSERT INTO "User" ("id", "name", "email", "passwordHash", "role", "emailVerifiedAt", "createdAt")
-VALUES (@id, @name, @email, @password_hash, @role::text::"Role", @email_verified_at::timestamp, @created_at::timestamp);
+VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(email), sqlc.arg(password_hash), sqlc.arg(role)::text::"Role", sqlc.arg(email_verified_at)::timestamp, sqlc.arg(created_at)::timestamp);
 
 -- name: InsertVerificationToken :exec
 INSERT INTO "VerificationToken" ("token", "userId", "expiresAt")
-VALUES (@token, @user_id, @expires_at::timestamp);
+VALUES (sqlc.arg(token), sqlc.arg(user_id), sqlc.arg(expires_at)::timestamp);
 
 -- name: GetVerificationTokenForUpdate :one
 SELECT "userId" AS user_id, "expiresAt" AS expires_at
-FROM "VerificationToken" WHERE "token" = @token FOR UPDATE;
+FROM "VerificationToken" WHERE "token" = sqlc.arg(token) FOR UPDATE;
 
 -- name: MarkEmailVerified :execrows
-UPDATE "User" SET "emailVerifiedAt" = @verified_at::timestamp WHERE "id" = @id;
+UPDATE "User" SET "emailVerifiedAt" = sqlc.arg(verified_at)::timestamp WHERE "id" = sqlc.arg(id);
 
 -- name: DeleteVerificationToken :exec
-DELETE FROM "VerificationToken" WHERE "token" = @token;
+DELETE FROM "VerificationToken" WHERE "token" = sqlc.arg(token);
 
 -- name: GetUserForLogin :one
 SELECT "id" AS id, "passwordHash" AS password_hash, "emailVerifiedAt" AS email_verified_at
-FROM "User" WHERE "email" = @email;
+FROM "User" WHERE "email" = sqlc.arg(email);
 
 -- name: InsertSession :exec
 INSERT INTO "Session" ("id", "userId", "token", "expiresAt")
-VALUES (@id, @user_id, @token, @expires_at::timestamp);
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(token), sqlc.arg(expires_at)::timestamp);
 
 -- name: DeleteSessionByToken :execrows
-DELETE FROM "Session" WHERE "token" = @token;
+DELETE FROM "Session" WHERE "token" = sqlc.arg(token);
 
 -- name: GetSessionUser :one
-SELECT "userId" AS user_id FROM "Session" WHERE "token" = @token AND "expiresAt" >= @now::timestamp;
+SELECT "userId" AS user_id FROM "Session" WHERE "token" = sqlc.arg(token) AND "expiresAt" >= sqlc.arg(now)::timestamp;
 
 -- name: GetUserRole :one
-SELECT "role"::text AS role FROM "User" WHERE "id" = @id;
+SELECT "role"::text AS role FROM "User" WHERE "id" = sqlc.arg(id);
 
 -- name: GetUserProfile :one
-SELECT "id" AS id, "name" AS name, "email" AS email, "role"::text AS role FROM "User" WHERE "id" = @id;
+SELECT "id" AS id, "name" AS name, "email" AS email, "role"::text AS role FROM "User" WHERE "id" = sqlc.arg(id);
 
 -- name: UpdateUserName :execrows
-UPDATE "User" SET "name" = @name WHERE "id" = @id;
+UPDATE "User" SET "name" = sqlc.arg(name) WHERE "id" = sqlc.arg(id);
 
 -- name: GetPasswordHash :one
-SELECT "passwordHash" AS password_hash FROM "User" WHERE "id" = @id;
+SELECT "passwordHash" AS password_hash FROM "User" WHERE "id" = sqlc.arg(id);
 
 -- name: GetPasswordHashForUpdate :one
-SELECT "passwordHash" AS password_hash FROM "User" WHERE "id" = @id FOR UPDATE;
+SELECT "passwordHash" AS password_hash FROM "User" WHERE "id" = sqlc.arg(id) FOR UPDATE;
 
 -- name: UpdatePasswordHash :execrows
-UPDATE "User" SET "passwordHash" = @password_hash WHERE "id" = @id;
+UPDATE "User" SET "passwordHash" = sqlc.arg(password_hash) WHERE "id" = sqlc.arg(id);
 
 -- name: DeleteVerificationTokensByUser :exec
-DELETE FROM "VerificationToken" WHERE "userId" = @user_id;
+DELETE FROM "VerificationToken" WHERE "userId" = sqlc.arg(user_id);
 
 -- name: DeleteSessionsByUser :exec
-DELETE FROM "Session" WHERE "userId" = @user_id;
+DELETE FROM "Session" WHERE "userId" = sqlc.arg(user_id);
 
 -- name: AnonymizeUser :exec
-UPDATE "User" SET "name" = '', "email" = @email, "passwordHash" = '' WHERE "id" = @id;
+UPDATE "User" SET "name" = '', "email" = sqlc.arg(email), "passwordHash" = '' WHERE "id" = sqlc.arg(id);
 
 -- name: ListVerifiedUsers :many
 SELECT "id" AS id, "name" AS name, "email" AS email, "role"::text AS role

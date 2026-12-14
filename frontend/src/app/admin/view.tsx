@@ -93,9 +93,8 @@ function AdminIncome() {
     const now = new Date();
     const ms = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - (5 - i), 1));
     Promise.all(ms.map((m) => {
-      const end = new Date(m.getFullYear(), m.getMonth() + 1, 0);
-      const d = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-      return api<{ totalIdr: number }>(`/admin/reports/orders?from=${d(m)}&to=${d(end)}T23:59:59`).then((r) => ({ label: monthLabel(m), value: r.totalIdr }));
+      const end = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+      return api<{ totalIdr: number }>(`/admin/summary?from=${encodeURIComponent(m.toISOString())}&to=${encodeURIComponent(end.toISOString())}`).then((r) => ({ label: monthLabel(m), value: r.totalIdr }));
     })).then((p) => live && setPts(p)).catch(() => live && setErr(true));
     return () => { live = false; };
   }, []);

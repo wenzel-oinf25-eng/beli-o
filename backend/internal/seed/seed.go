@@ -11,7 +11,12 @@ import (
 
 // Demo membuat komunitas, titik temu, kategori, akun (admin, 2 penjual, 2 pembeli), dan produk.
 // Semua akun demo memakai kata sandi password.
-func Demo(app *syncs.App, password string) error {
+func Demo(app *syncs.App, password string) error { return demo(app, password, false) }
+
+// DemoKatalog sama dengan Demo ditambah produk katalog. Dipakai cmd/seed.
+func DemoKatalog(app *syncs.App, password string) error { return demo(app, password, true) }
+
+func demo(app *syncs.App, password string, withKatalog bool) error {
 	c := app.C
 	comm, err := c.Community.Create("Universitas Contoh", "Surabaya")
 	if err != nil {
@@ -61,10 +66,41 @@ func Demo(app *syncs.App, password string) error {
 		{rudi, product.Input{Title: "Rak Buku Lipat", Description: "Kayu ringan, muat di kamar kos.", PriceIDR: 70000, Stock: 2, CategoryIDs: []string{cats["Perlengkapan kos"]}}},
 		{rudi, product.Input{Title: "Fisika Dasar Jilid 1", Description: "Lengkap dengan kunci soal.", PriceIDR: 60000, Stock: 4, CategoryIDs: []string{cats["Buku"]}}},
 	}
+	// Katalog dibuat lebih dulu agar produk demo utama tampil paling baru.
+	have := map[string]bool{}
 	for _, it := range items {
+		have[it.in.Title] = true
+	}
+	for i, k := range katalog {
+		if !withKatalog || have[k.Title] {
+			continue
+		}
+		seller := sari
+		if i%2 == 1 {
+			seller = rudi
+		}
+		in := product.Input{Title: k.Title, Description: "Barang bekas layak pakai, kondisi baik.", PriceIDR: k.Price, Stock: k.Stock, ImageURL: k.Image, CategoryIDs: []string{cats[k.Category]}}
+		if _, err := c.Product.Create(seller, in); err != nil {
+			return fmt.Errorf("produk katalog %q: %w", k.Title, err)
+		}
+	}
+	for _, it := range items {
+		if img, ok := productImages[it.in.Title]; ok && it.in.ImageURL == "" {
+			it.in.ImageURL = img
+		}
 		if _, err := c.Product.Create(it.seller, it.in); err != nil {
 			return fmt.Errorf("produk %q: %w", it.in.Title, err)
 		}
 	}
 	return nil
+}
+
+// productImages memetakan judul produk demo ke berkas statis di frontend/public/produk.
+var productImages = map[string]string{
+	"Kalkulus Edisi 9":     "/produk/buku-kalkulus-jilid-1.svg",
+	"Kalkulator Ilmiah":    "/produk/kalkulator-ilmiah.svg",
+	"Lampu Belajar LED":    "/produk/lampu-belajar-led.svg",
+	"Jaket Almamater L":    "/produk/jaket-almamater.svg",
+	"Rak Buku Lipat":       "/produk/rak-buku-lipat.svg",
+	"Fisika Dasar Jilid 1": "/produk/buku-fisika-dasar-1.svg",
 }

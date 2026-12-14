@@ -5,6 +5,7 @@ import (
 	"net/mail"
 	"regexp"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -61,6 +62,10 @@ func (v *validator) url(field, val string, max int) {
 		return
 	}
 	v.str(field, val, 1, max)
+	// Jalur relatif ke berkas statis frontend (mis. /produk/kopi.svg) atau unggahan lokal.
+	if strings.HasPrefix(val, "/") && !strings.HasPrefix(val, "//") && !strings.ContainsAny(val, "\\ \t\r\n") {
+		return
+	}
 	u, err := parseHTTPURL(val)
 	if err != nil || u == "" {
 		v.add(field, "harus URL http atau https")

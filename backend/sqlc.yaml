@@ -12,3 +12,11 @@ sql:
         sql_package: database/sql
         emit_empty_slices: true
         emit_pointers_for_null_types: true
+        # Kolom waktu yang boleh NULL menjadi *time.Time (dipakai concept Notification).
+        overrides:
+          - db_type: "pg_catalog.timestamp"
+            nullable: true
+            go_type:
+              import: "time"
+              type: "Time"
+              pointer: true
